@@ -486,6 +486,5 @@ export const BLUEPRINTS = [
 ];
 
 export const ATTRIBUTION_TEXT =
-  'Anatomy: BodyParts3D © The Database Center for Life Science (CC BY 4.0); ' +
-  'female organs: Human Reference Atlas 3D Reference Organs, HuBMAP (CC BY 4.0); ' +
-  'female body: MakeHuman (CC0). Modified by open-anatomy-3d (github.com/MervinR07/open-anatomy-3d), CC BY 4.0.';
+  'Anatomy: BodyParts3D 4.0 © The Database Center for Life Science (DBCLS, CC BY 4.0). ' +
+  'Adult male model (128 meshes) processed by open-anatomy-3d (github.com/MervinR07/open-anatomy-3d), CC BY 4.0.';
