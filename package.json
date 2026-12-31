@@ -8,7 +8,7 @@
     "dev": "vite",
     "build": "vite build",
     "start": "node server.js",
-    "test": "node --test src/fsrsStore.test.js"
+    "test": "node --test src/fsrsStore.test.js src/today.test.js"
   },
   "engines": {
     "node": ">=20"

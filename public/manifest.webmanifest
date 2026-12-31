@@ -1,0 +1,17 @@
+{
+  "name": "VaidyaQuest",
+  "short_name": "VaidyaQuest",
+  "description": "10-minute daily BAMS study habit with NCISM PYQs, FSRS spaced repetition, and 3D anatomy.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#090a0c",
+  "theme_color": "#138a67",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Crect width='192' height='192' rx='42' fill='%23138a67'/%3E%3Cpath d='M96 32c24 36 52 54 52 88a52 52 0 1 1-104 0c0-34 28-52 52-88Z' fill='none' stroke='%23f8e4a8' stroke-width='12'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

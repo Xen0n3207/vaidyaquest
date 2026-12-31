@@ -15,6 +15,7 @@ const MIME = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -61,7 +62,7 @@ const server = http.createServer((req, res) => {
     const headers = {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': ext === '.html' ? 'no-cache' : ext === '.glb' ? 'public, max-age=604800, immutable' : 'public, max-age=86400',
+      'Cache-Control': (ext === '.html' || path.basename(target) === 'sw.js') ? 'no-cache' : ext === '.glb' ? 'public, max-age=604800, immutable' : 'public, max-age=86400',
       'Vary': 'Accept-Encoding'
     };
     if (useGzip) headers['Content-Encoding'] = 'gzip';
