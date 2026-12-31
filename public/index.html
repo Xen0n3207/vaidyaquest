@@ -1,0 +1,3073 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>VaidyaQuest — 3D BAMS Study Arena</title>
+  <meta name="description" content="Interactive 3D anatomy typing games, Sanskrit shloka flow trainer, Dravyaguna alchemy lab, Tridosha clinical boss battles, SM-2 spaced repetition, and 10-mark exam blueprints built for BAMS students." />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #0b1619;
+      --content: #0e1d21;
+      --card: #122328;
+      --card-border: #1e373e;
+      --border: #234048;
+      --foreground: #ebf3f0;
+      --muted-foreground: #96b0a9;
+      --primary: #1d7a64;
+      --primary-foreground: #f4fbf8;
+      --accent: #d4a344;
+      --success: #2ca58d;
+      --warning: #e08b3b;
+      --error: #d9534f;
+    }
+    html.light {
+      --background: #f5f2ea;
+      --content: #faf7f0;
+      --card: #ffffff;
+      --card-border: #e0d8c6;
+      --border: #d7ceba;
+      --foreground: #142622;
+      --muted-foreground: #526862;
+      --primary: #0f6853;
+      --primary-foreground: #ffffff;
+      --accent: #b88428;
+      --success: #1b806a;
+      --warning: #c86a1f;
+      --error: #c23b38;
+    }
+    body { font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  </style>
+  <style>
+    * { box-sizing: border-box; }
+    .serif-display { font-family: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif; }
+    .mono-num { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-variant-numeric: tabular-nums; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    @keyframes shakeX {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-6px); }
+      40% { transform: translateX(6px); }
+      60% { transform: translateX(-4px); }
+      80% { transform: translateX(4px); }
+    }
+    @keyframes popLock {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.06); }
+      100% { transform: scale(1); }
+    }
+    @keyframes pulseGlow {
+      0%, 100% { opacity: 0.72; }
+      50% { opacity: 1; }
+    }
+    .anim-float { animation: floatSlow 3.5s ease-in-out infinite; }
+    .anim-shake { animation: shakeX 0.32s ease; }
+    .anim-pop { animation: popLock 0.28s ease; }
+    .anim-pulse { animation: pulseGlow 1.8s ease-in-out infinite; }
+
+    .flashcard-perspective { perspective: 1100px; }
+    .flashcard-inner {
+      transition: transform 0.52s cubic-bezier(.22,.88,.34,1);
+      transform-style: preserve-3d;
+    }
+    .flashcard-inner.flipped { transform: rotateY(180deg); }
+    .flashcard-face {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    .flashcard-back { transform: rotateY(180deg); }
+
+    canvas.stage-3d { touch-action: none; cursor: grab; display: block; }
+    canvas.stage-3d:active { cursor: grabbing; }
+
+    .tab-btn[aria-selected="true"] {
+      background: var(--primary);
+      color: var(--primary-foreground);
+      border-color: var(--primary);
+    }
+    .tab-btn[aria-selected="false"] {
+      background: var(--card);
+      color: var(--muted-foreground);
+      border-color: var(--border);
+    }
+    .tab-btn[aria-selected="false"]:hover {
+      color: var(--foreground);
+      border-color: var(--primary);
+    }
+
+    .typing-caret {
+      border-bottom: 2px solid var(--primary);
+      animation: pulseGlow 0.9s steps(1) infinite;
+    }
+
+    .subtle-shadow {
+      box-shadow: 0 10px 30px -12px rgba(0,0,0,0.22);
+    }
+    .gold-rule {
+      background: linear-gradient(90deg, rgba(212,163,68,0), rgba(212,163,68,0.55), rgba(212,163,68,0));
+      height: 1px;
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased min-h-screen overflow-x-hidden">
+  <!-- TOP HEADER & HUD -->
+  <header class="sticky top-0 z-30 bg-[var(--background)]/95 backdrop-blur-md border-b border-[var(--border)]">
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- Brand -->
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 border border-[var(--border)]" style="background: linear-gradient(145deg, #0f5146, #1d7a64); color: #f8e5b2;">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2c2.5 4 7 6.2 7 11a7 7 0 1 1-14 0c0-4.8 4.5-7 7-11Z"/>
+            <path d="M12 9v10"/>
+            <path d="M9 13c1.5 0 2.5 1 3 2"/>
+            <path d="M15 12c-1.5 0-2.5 1-3 2"/>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="serif-display text-base sm:text-lg font-bold tracking-tight truncate leading-none">VaidyaQuest</h1>
+            <span class="hidden sm:inline-block text-xs px-1.5 py-0.5 rounded border border-[var(--border)] text-[var(--muted-foreground)] font-medium">BAMS 3D Studio</span>
+          </div>
+          <p id="rank-subtitle" class="text-xs text-[var(--muted-foreground)] truncate mt-0.5">Rank: Shishya · Lv 1</p>
+        </div>
+      </div>
+
+      <!-- Compact HUD Metrics & Controls -->
+      <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+        <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs mono-num" title="Experience Points">
+          <span style="color:#d4a344;">★</span>
+          <span id="hud-xp" class="font-semibold">0</span>
+          <span class="text-[var(--muted-foreground)]">XP</span>
+        </div>
+        <div class="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs mono-num" title="Study Streak">
+          <span style="color:#e06a3b;">▲</span>
+          <span id="hud-streak" class="font-semibold">0</span>
+          <span class="hidden sm:inline text-[var(--muted-foreground)]">streak</span>
+        </div>
+        <button id="btn-pomo-toggle" class="px-2.5 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs mono-num hover:border-[var(--primary)] transition cursor-pointer" title="Toggle 25/5 Pomodoro Timer">
+          <span id="hud-pomo">25:00</span>
+        </button>
+        <button id="btn-theme-toggle" class="px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs hover:border-[var(--primary)] transition cursor-pointer" title="Toggle Theme" aria-label="Toggle Theme">◐</button>
+        <button id="btn-sound-toggle" class="px-2 py-1 rounded-lg bg-[var(--card)] border border-[var(--border)] text-xs hover:border-[var(--primary)] transition cursor-pointer flex items-center gap-1" title="Toggle Sound Effects" aria-label="Toggle Sound">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Strip -->
+    <nav class="max-w-7xl mx-auto px-3 sm:px-5 pb-2 overflow-x-auto no-scrollbar" aria-label="Study Modules">
+      <div class="flex items-center gap-1.5 whitespace-nowrap min-w-max">
+        <button class="tab-btn px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer" data-tab="lab3d" aria-selected="true">3D Type Lab</button>
+        <button class="tab-btn px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer" data-tab="dravya" aria-selected="false">Dravyaguna Lab</button>
+        <button class="tab-btn px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer" data-tab="shloka" aria-selected="false">Shloka Flow</button>
+        <button class="tab-btn px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer" data-tab="clinic" aria-selected="false">Clinical Boss</button>
+        <button class="tab-btn px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer" data-tab="srs" aria-selected="false">
+          Memory Queue <span id="nav-due-count" class="ml-1 px-1.5 py-0.5 rounded-full text-xs mono-num" style="background:rgba(212,163,68,0.22);">0</span>
+        </button>
+        <button class="tab-btn px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer" data-tab="guide" aria-selected="false">Survival &amp; 10-Mark</button>
+        <button class="tab-btn px-3 py-1.5 rounded-lg border text-xs font-semibold transition cursor-pointer" data-tab="progress" aria-selected="false">Mastery</button>
+      </div>
+    </nav>
+
+    <!-- Thin XP Progress Line -->
+    <div class="w-full h-1 bg-[var(--card)]">
+      <div id="hud-xp-bar" class="h-full transition-all duration-500" style="width:4%; background:linear-gradient(90deg, #1d7a64, #d4a344);"></div>
+    </div>
+  </header>
+
+  <!-- Floating Compact Toast -->
+  <div id="toast-box" class="fixed bottom-4 right-4 z-50 pointer-events-none flex flex-col gap-2 max-w-xs"></div>
+
+  <!-- Optional Pomodoro Drawer -->
+  <div id="pomo-drawer" class="hidden max-w-7xl mx-auto px-3 sm:px-5 pt-2">
+    <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex items-center gap-3">
+        <span id="pomo-phase" class="font-semibold px-2 py-0.5 rounded border border-[var(--border)]" style="color:#d4a344;">Focus Session</span>
+        <span id="pomo-display" class="mono-num text-base font-bold">25:00</span>
+        <span class="text-[var(--muted-foreground)] hidden sm:inline">Deep recall cycles beat 6-hour passive reading.</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <button id="pomo-start" class="px-3 py-1 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold cursor-pointer">Start</button>
+        <button id="pomo-reset" class="px-2.5 py-1 rounded-lg border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">Reset</button>
+        <button id="pomo-mode" class="px-2.5 py-1 rounded-lg border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer">Switch 25/5</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="max-w-7xl mx-auto px-3 sm:px-5 py-4 space-y-4">
+
+    <!-- ==================== TAB 1: 3D ANATOMY & CELL TYPING LAB ==================== -->
+    <section id="panel-lab3d" class="tab-panel space-y-4">
+      <!-- Model & Mode Bar -->
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-2.5 sm:p-3">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full">
+          <button class="model-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition whitespace-nowrap" data-model="cell">Cell (Kosha)</button>
+          <button class="model-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition whitespace-nowrap" data-model="heart">Heart (Hridaya)</button>
+          <button class="model-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition whitespace-nowrap" data-model="brain">Brain (Mastishka)</button>
+          <button class="model-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition whitespace-nowrap" data-model="marma">Marma Body</button>
+          <button class="model-btn px-2.5 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer transition whitespace-nowrap" data-model="kidney">Kidney (Vrikka)</button>
+        </div>
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <select id="lab-mode" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-medium text-[var(--foreground)] cursor-pointer">
+            <option value="type">Type-Lock Blitz</option>
+            <option value="bilingual">Bilingual Swap</option>
+            <option value="explore">Explore &amp; Dissect</option>
+          </select>
+          <select id="lab-lang" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-medium text-[var(--foreground)] cursor-pointer">
+            <option value="modern">Type: Modern</option>
+            <option value="sanskrit">Type: Sanskrit</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Main Split Layout -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- 3D Viewport Column -->
+        <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-2xl overflow-hidden subtle-shadow">
+          <!-- Canvas Top Controls -->
+          <div class="px-3.5 py-2 border-b border-[var(--border)] flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="lab-model-title" class="serif-display font-bold text-sm truncate">Eukaryotic Cell (Kosha)</span>
+              <span id="lab-model-sub" class="text-[var(--muted-foreground)] hidden sm:inline truncate">Kriya Sharir · Drag to orbit</span>
+            </div>
+            <div class="flex items-center gap-2.5">
+              <label class="flex items-center gap-1.5 text-[var(--muted-foreground)]">
+                <span>Explode</span>
+                <input id="lab-explode" type="range" min="0" max="100" value="0" class="w-16 sm:w-20 accent-[var(--primary)]" />
+              </label>
+              <button id="lab-autorotate" class="px-2 py-0.5 rounded border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer font-medium">Orbit: On</button>
+              <button id="lab-labels" class="px-2 py-0.5 rounded border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer font-medium">Pins: Off</button>
+              <button id="lab-reset-cam" class="px-2 py-0.5 rounded border border-[var(--border)] hover:border-[var(--primary)] cursor-pointer font-medium">Reset</button>
+            </div>
+          </div>
+
+          <!-- Canvas Wrapper -->
+          <div class="relative w-full" style="height: clamp(320px, 50vh, 470px);">
+            <canvas id="scene-3d" class="stage-3d w-full h-full"></canvas>
+            <!-- Top-left floating round badge -->
+            <div class="absolute top-3 left-3 pointer-events-none flex flex-wrap gap-1.5 text-xs mono-num">
+              <span class="px-2 py-1 rounded-lg backdrop-blur-md border border-white/15" style="background:rgba(10,20,24,0.68); color:#eef5f2;">
+                Part <strong id="lab-progress-num">1/10</strong>
+              </span>
+              <span class="px-2 py-1 rounded-lg backdrop-blur-md border border-white/15" style="background:rgba(10,20,24,0.68); color:#f2c96b;">
+                Combo <strong id="lab-combo">x1</strong>
+              </span>
+              <span class="px-2 py-1 rounded-lg backdrop-blur-md border border-white/15" style="background:rgba(10,20,24,0.68); color:#7fe3cb;">
+                <strong id="lab-wpm">0</strong> WPM
+              </span>
+            </div>
+            <!-- Bottom-right micro hint -->
+            <div class="absolute bottom-2.5 right-3 pointer-events-none text-xs px-2 py-0.5 rounded-md backdrop-blur-sm" style="background:rgba(10,20,24,0.58); color:#d8e7e2;">
+              Drag to rotate · Scroll to zoom · Click any part
+            </div>
+          </div>
+
+          <!-- Quick Parts Chip Selector -->
+          <div class="px-3 py-2 border-t border-[var(--border)]">
+            <div id="lab-part-strip" class="flex flex-wrap items-center gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Typing Arena / Study Card Column -->
+        <div class="lg:col-span-5 space-y-3 min-w-0">
+          <!-- Typing Challenge Box -->
+          <div id="lab-typing-card" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3 subtle-shadow">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p id="lab-prompt-kicker" class="text-xs font-semibold uppercase tracking-wider" style="color:#d4a344;">Type the highlighted part</p>
+                <h2 id="lab-prompt-heading" class="serif-display text-lg font-bold mt-0.5">Identify the pulsing structure</h2>
+              </div>
+              <div id="lab-acc-wrap" class="text-right mono-num">
+                <div class="text-xs text-[var(--muted-foreground)]">Accuracy</div>
+                <div id="lab-accuracy" class="text-sm font-bold">100%</div>
+              </div>
+            </div>
+
+            <!-- Clue Box -->
+            <div class="rounded-xl p-3 bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+              <div class="flex items-center justify-between gap-2 text-xs">
+                <span id="lab-clue-tag" class="font-semibold" style="color:#2ca58d;">Physiology Clue</span>
+                <span id="lab-clue-prof" class="text-[var(--muted-foreground)] mono-num">1st Prof</span>
+              </div>
+              <p id="lab-clue-text" class="text-sm leading-relaxed">Powerhouse generating ATP via oxidative phosphorylation; double-membrane organelle with cristae.</p>
+              <p id="lab-clue-extra" class="text-xs text-[var(--muted-foreground)] italic hidden"></p>
+            </div>
+
+            <!-- Explore Mode Stepper -->
+            <div id="lab-explore-nav" class="hidden flex items-center justify-between gap-2 pt-0.5">
+              <button id="lab-prev-part" class="flex-1 py-2 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-semibold cursor-pointer">← Previous Part</button>
+              <button id="lab-next-part" class="flex-1 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer hover:opacity-90">Next Part →</button>
+            </div>
+
+            <!-- Character-by-Character Live Preview -->
+            <div id="lab-ghost-box" class="rounded-xl p-3 bg-[var(--background)] border border-[var(--border)] min-h-[58px] flex flex-col justify-center">
+              <div id="lab-ghost-chars" class="mono-num text-lg sm:text-xl font-bold tracking-wider flex flex-wrap gap-0.5 justify-center"></div>
+              <div id="lab-ghost-sub" class="text-xs text-[var(--muted-foreground)] text-center mt-1">Start typing — auto-locks on exact spelling!</div>
+            </div>
+
+            <!-- Input + Action Buttons -->
+            <div id="lab-input-row" class="flex gap-2">
+              <input id="lab-type-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+                placeholder="Type highlighted term here..."
+                class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] focus:border-[var(--primary)] focus:outline-none mono-num text-sm font-semibold text-[var(--foreground)]" />
+              <button id="lab-hint-btn" class="px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--primary)] text-xs font-semibold cursor-pointer shrink-0" title="Reveal next letter & mnemonic">Hint</button>
+              <button id="lab-skip-btn" class="px-3 py-2.5 rounded-xl border border-[var(--border)] bg-[var(--background)] hover:border-[var(--warning)] text-xs font-semibold cursor-pointer shrink-0">Skip</button>
+            </div>
+
+            <div id="lab-type-footer" class="flex flex-wrap items-center justify-between gap-2 text-xs text-[var(--muted-foreground)]">
+              <span id="lab-round-status">Press <kbd class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] mono-num">Enter</kbd> if stuck to reveal &amp; practice spelling.</span>
+              <button id="lab-new-round" class="font-semibold underline cursor-pointer hover:text-[var(--foreground)]">Shuffle Deck</button>
+            </div>
+          </div>
+
+          <!-- Deep Insight / Dissection Inspector Card (Always shows last locked or explored item) -->
+          <div id="lab-inspector" class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2.5">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <p class="text-xs text-[var(--muted-foreground)] uppercase tracking-wider font-semibold">High-Yield Exam Card</p>
+                <h3 id="insp-title" class="serif-display text-base font-bold mt-0.5">Select or lock a part</h3>
+                <p id="insp-sanskrit" class="text-xs font-medium mt-0.5" style="color:#d4a344;"></p>
+              </div>
+              <span id="insp-badge" class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] text-[var(--muted-foreground)] shrink-0">Ready</span>
+            </div>
+            <div class="gold-rule"></div>
+            <p id="insp-desc" class="text-xs sm:text-sm leading-relaxed text-[var(--muted-foreground)]">
+              Tip: In <strong>Type-Lock Blitz</strong>, every structure you mistype automatically gets pushed to your <strong>Memory Queue</strong> (SM-2) so you never forget it before university exams!
+            </p>
+            <div id="insp-meta" class="hidden grid grid-cols-1 gap-2 pt-1 text-xs">
+              <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+                <strong class="block mb-0.5" style="color:#2ca58d;">Ayurvedic Correlation</strong>
+                <span id="insp-ayu" class="text-[var(--foreground)]"></span>
+              </div>
+              <div class="p-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+                <strong class="block mb-0.5" style="color:#d4a344;">Exam Mnemonic &amp; Viva Trap</strong>
+                <span id="insp-mnemonic" class="text-[var(--foreground)]"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: DRAVYAGUNA ALCHEMY LAB ==================== -->
+    <section id="panel-dravya" class="tab-panel hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3">
+        <div>
+          <h2 class="serif-display text-lg font-bold">Dravyaguna Alchemy Lab</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Stop confusing Rasa, Virya, Vipaka &amp; Latin binomials — formulate prescriptions &amp; speed-type families.</p>
+        </div>
+        <div class="flex gap-1.5">
+          <button class="dr-mode-btn px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer" data-drmode="cauldron">Prescription Rush</button>
+          <button class="dr-mode-btn px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer" data-drmode="latin">Latin Type-Sprint</button>
+          <button class="dr-mode-btn px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer" data-drmode="atlas">Herb Matrix (16)</button>
+        </div>
+      </div>
+
+      <!-- Cauldron Match Mode -->
+      <div id="dr-cauldron-view" class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3 subtle-shadow">
+          <div class="flex items-center justify-between text-xs">
+            <span class="font-semibold uppercase tracking-wider" style="color:#d4a344;">Khalva Yantra Challenge</span>
+            <span id="dr-score-pill" class="mono-num font-bold px-2 py-0.5 rounded bg-[var(--background)] border border-[var(--border)]">Solved: 0</span>
+          </div>
+          <!-- Animated SVG Mortar -->
+          <div class="flex justify-center py-2">
+            <div id="cauldron-svg-wrap" class="relative w-44 h-36 flex items-center justify-center rounded-2xl bg-[var(--background)] border border-[var(--border)]">
+              <svg width="130" height="106" viewBox="0 0 130 106">
+                <defs>
+                  <linearGradient id="brass" x1="0" y1="0" x2="1" y2="1">
+                    <stop offset="0%" stop-color="#f0c869"/>
+                    <stop offset="50%" stop-color="#b88428"/>
+                    <stop offset="100%" stop-color="#785116"/>
+                  </linearGradient>
+                  <radialGradient id="herbLiquid" cx="50%" cy="40%" r="60%">
+                    <stop offset="0%" stop-color="#4fd1a5"/>
+                    <stop offset="100%" stop-color="#0f5146"/>
+                  </radialGradient>
+                </defs>
+                <g transform="rotate(-24 90 36)">
+                  <rect x="74" y="6" width="12" height="58" rx="6" fill="url(#brass)"/>
+                </g>
+                <ellipse id="cauldron-glow" cx="65" cy="48" rx="40" ry="12" fill="url(#herbLiquid)" opacity="0.9"/>
+                <path d="M22 48 C22 86, 40 94, 65 94 C90 94, 108 86, 108 48 Z" fill="url(#brass)" stroke="#5c3e0d" stroke-width="1.5"/>
+                <ellipse cx="65" cy="48" rx="43" ry="11" fill="none" stroke="#f6d88a" stroke-width="3"/>
+                <rect x="46" y="92" width="38" height="8" rx="3" fill="#8f641b"/>
+                <circle cx="52" cy="46" r="3" fill="#b7f5de" class="anim-pulse"/>
+                <circle cx="75" cy="44" r="2.2" fill="#f6d88a" class="anim-pulse"/>
+              </svg>
+            </div>
+          </div>
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+            <div class="text-xs font-semibold" style="color:#2ca58d;">Case Order</div>
+            <p id="dr-case-prompt" class="text-sm font-medium leading-relaxed"></p>
+            <div id="dr-case-tags" class="flex flex-wrap gap-1.5 pt-1"></div>
+          </div>
+          <div id="dr-feedback" class="hidden p-3 rounded-xl text-xs leading-relaxed border"></div>
+          <button id="dr-next-btn" class="w-full py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer hover:opacity-90 transition">Next Prescription Order →</button>
+        </div>
+
+        <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold">Drop the Matching Dravya into the Mortar</h3>
+            <span class="text-xs text-[var(--muted-foreground)]">Hover/check Rasa-Virya-Vipaka</span>
+          </div>
+          <div id="dr-choice-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+        </div>
+      </div>
+
+      <!-- Latin Binomial Type Sprint -->
+      <div id="dr-latin-view" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 max-w-2xl mx-auto space-y-4 subtle-shadow">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-semibold uppercase tracking-wider" style="color:#d4a344;">2nd Prof Grade-Saver</span>
+          <span id="dr-latin-progress" class="mono-num font-bold">1 / 16</span>
+        </div>
+        <div class="text-center space-y-1">
+          <div class="text-xs text-[var(--muted-foreground)]">Type the exact Botanical Latin Name</div>
+          <h3 id="dr-latin-herb" class="serif-display text-2xl font-bold">Ashwagandha</h3>
+          <p id="dr-latin-clue" class="text-xs text-[var(--muted-foreground)]"></p>
+          <div id="dr-latin-badges" class="flex justify-center flex-wrap gap-1.5 pt-1"></div>
+        </div>
+        <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]">
+          <div id="dr-latin-ghost" class="mono-num text-lg font-bold tracking-wide text-center flex flex-wrap justify-center gap-0.5"></div>
+        </div>
+        <div class="flex gap-2">
+          <input id="dr-latin-input" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"
+            placeholder="e.g. Withania somnifera"
+            class="flex-1 min-w-0 px-3.5 py-2.5 rounded-xl bg-[var(--background)] border border-[var(--border)] focus:border-[var(--primary)] focus:outline-none mono-num text-sm font-semibold" />
+          <button id="dr-latin-hint" class="px-3 py-2 rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer">Hint</button>
+          <button id="dr-latin-skip" class="px-3 py-2 rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer">Skip</button>
+        </div>
+        <div id="dr-latin-tip" class="text-xs text-[var(--muted-foreground)] text-center"></div>
+      </div>
+
+      <!-- Herb Matrix Explorer -->
+      <div id="dr-atlas-view" class="hidden space-y-3">
+        <div class="flex flex-wrap items-center gap-2 bg-[var(--card)] border border-[var(--border)] rounded-xl p-2.5 text-xs">
+          <input id="dr-search" type="text" placeholder="Search herb, Latin, family, karma..." class="px-3 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] min-w-[200px] flex-1" />
+          <select id="dr-filter-virya" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] cursor-pointer">
+            <option value="all">All Virya</option>
+            <option value="Ushna">Ushna (Hot)</option>
+            <option value="Sheeta">Sheeta (Cool)</option>
+            <option value="Anushna">Anushna-Sheeta</option>
+          </select>
+          <select id="dr-filter-rasa" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] cursor-pointer">
+            <option value="all">All Rasa</option>
+            <option value="Madhura">Madhura</option>
+            <option value="Amla">Amla</option>
+            <option value="Katu">Katu</option>
+            <option value="Tikta">Tikta</option>
+            <option value="Kashaya">Kashaya</option>
+          </select>
+        </div>
+        <div id="dr-atlas-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: SHLOKA FLOW STUDIO ==================== -->
+    <section id="panel-shloka" class="tab-panel hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3">
+        <div>
+          <h2 class="serif-display text-lg font-bold">Samhita Shloka Flow Studio</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Master Sanskrit verses via Cloze typing, Pada scramble &amp; rhythmic chanting cues (diacritics optional!).</p>
+        </div>
+        <div class="flex flex-wrap gap-1.5">
+          <select id="shloka-select" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-medium cursor-pointer max-w-[240px]"></select>
+          <button class="sh-mode-btn px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer" data-shmode="cloze">Cloze Typing</button>
+          <button class="sh-mode-btn px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer" data-shmode="scramble">Pada Scramble</button>
+          <button class="sh-mode-btn px-3 py-1.5 rounded-lg border text-xs font-semibold cursor-pointer" data-shmode="chant">Rhythm Chant</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-8 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-5 space-y-4 subtle-shadow">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span id="sh-ref" class="font-semibold px-2.5 py-1 rounded-full border border-[var(--border)]" style="color:#d4a344;">Sushruta Sutra 15/41</span>
+            <span id="sh-exam-tag" class="text-[var(--muted-foreground)] font-medium">1st Prof · Must-Quote</span>
+          </div>
+
+          <div id="sh-devanagari" class="serif-display text-lg sm:text-xl font-bold leading-relaxed text-center p-3 rounded-xl bg-[var(--background)] border border-[var(--border)]"></div>
+
+          <!-- Cloze Area -->
+          <div id="sh-cloze-area" class="space-y-3">
+            <div id="sh-cloze-verse" class="text-sm sm:text-base leading-loose text-center p-4 rounded-xl bg-[var(--background)] border border-[var(--border)]"></div>
+            <div class="flex flex-wrap gap-2 justify-center items-center">
+              <span id="sh-cloze-label" class="text-xs font-semibold" style="color:#2ca58d;">Fill Blank #1</span>
+              <input id="sh-cloze-input" type="text" autocomplete="off" spellcheck="false" placeholder="Type word (plain letters ok)"
+                class="px-3.5 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] focus:border-[var(--primary)] focus:outline-none mono-num text-sm w-full sm:w-72" />
+              <button id="sh-cloze-check" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer">Lock Word</button>
+              <button id="sh-cloze-hint" class="px-3 py-2 rounded-xl border border-[var(--border)] text-xs font-semibold cursor-pointer">Hint</button>
+            </div>
+            <p id="sh-cloze-msg" class="text-xs text-center text-[var(--muted-foreground)]"></p>
+          </div>
+
+          <!-- Scramble Area -->
+          <div id="sh-scramble-area" class="hidden space-y-3">
+            <p class="text-xs text-[var(--muted-foreground)] text-center">Tap the Sanskrit <em>pada</em> tiles in exact meter order to reconstruct the verse:</p>
+            <div id="sh-built-zone" class="min-h-[68px] p-3 rounded-xl bg-[var(--background)] border-2 border-dashed border-[var(--border)] flex flex-wrap gap-2 items-center justify-center"></div>
+            <div id="sh-bank-zone" class="flex flex-wrap gap-2 justify-center pt-1"></div>
+            <div class="flex justify-center gap-2">
+              <button id="sh-scramble-reset" class="px-3 py-1.5 rounded-lg border border-[var(--border)] text-xs font-semibold cursor-pointer">Clear &amp; Shuffle</button>
+              <span id="sh-scramble-msg" class="text-xs self-center font-medium"></span>
+            </div>
+          </div>
+
+          <!-- Chant Guide Area -->
+          <div id="sh-chant-area" class="hidden space-y-3 text-center">
+            <p class="text-xs text-[var(--muted-foreground)]">Chant each highlighted <em>pada</em> aloud on the pulse. Hearing + speaking doubles retention for viva!</p>
+            <div id="sh-chant-padas" class="space-y-2"></div>
+            <div class="flex justify-center gap-2 pt-2">
+              <button id="sh-chant-play" class="px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer">▶ Start Rhythm Chant</button>
+              <select id="sh-chant-bpm" class="px-2.5 py-2 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs cursor-pointer">
+                <option value="2200">Slow (Learner)</option>
+                <option value="1500" selected>Medium (Meter)</option>
+                <option value="1050">Fast (Exam Recall)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- Meaning & Memory Hook Column -->
+        <div class="lg:col-span-4 space-y-3">
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+            <h3 class="text-sm font-bold" style="color:#2ca58d;">Padaccheda &amp; Meaning</h3>
+            <p id="sh-meaning" class="text-xs sm:text-sm leading-relaxed"></p>
+            <div class="gold-rule"></div>
+            <div>
+              <h4 class="text-xs font-semibold uppercase tracking-wider mb-1.5" style="color:#d4a344;">Word Breakdown</h4>
+              <div id="sh-words" class="space-y-1.5 text-xs"></div>
+            </div>
+          </div>
+          <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
+            <h3 class="text-xs font-semibold uppercase tracking-wider" style="color:#e06a3b;">Memory Hook &amp; 10-Mark Usage</h3>
+            <p id="sh-hook" class="text-xs leading-relaxed text-[var(--muted-foreground)]"></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: CLINICAL BOSS ARENA ==================== -->
+    <section id="panel-clinic" class="tab-panel hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3">
+        <div>
+          <h2 class="serif-display text-lg font-bold">Clinical Vyadhi Boss Arena</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Diagnose Dosha, Srotas, Agni &amp; Shat-Kriyakala like a Vaidya — drain the disease boss HP!</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs mono-num">
+          <span class="px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)]">Case <strong id="cl-case-num">1/6</strong></span>
+          <button id="cl-next-case" class="px-3 py-1 rounded-lg border border-[var(--border)] hover:border-[var(--primary)] font-semibold cursor-pointer">Switch Case</button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+        <!-- Boss Patient Card + Live Dosha Canvas -->
+        <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3 subtle-shadow">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <span id="cl-difficulty" class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] font-semibold" style="color:#e06a3b;">Vyadhi Boss</span>
+              <h3 id="cl-patient-title" class="serif-display text-lg font-bold mt-1">Case #1 · Mystery Presentation</h3>
+            </div>
+            <div class="text-right mono-num">
+              <div class="text-xs text-[var(--muted-foreground)]">Vyadhi HP</div>
+              <div id="cl-hp-text" class="text-sm font-bold" style="color:#d9534f;">100 / 100</div>
+            </div>
+          </div>
+
+          <div class="w-full h-3 rounded-full bg-[var(--background)] border border-[var(--border)] overflow-hidden">
+            <div id="cl-hp-bar" class="h-full transition-all duration-500" style="width:100%; background:linear-gradient(90deg,#d9534f,#e08b3b);"></div>
+          </div>
+
+          <!-- Live Dosha Balance Triangle Canvas -->
+          <div class="rounded-xl bg-[var(--background)] border border-[var(--border)] p-2 flex flex-col items-center">
+            <canvas id="dosha-canvas" width="280" height="205" class="max-w-full h-auto"></canvas>
+            <div class="flex items-center gap-3 text-xs mono-num mt-1">
+              <span style="color:#58b2dc;">Vata <strong id="dv-pct">--</strong>%</span>
+              <span style="color:#e06a3b;">Pitta <strong id="dp-pct">--</strong>%</span>
+              <span style="color:#45b384;">Kapha <strong id="dk-pct">--</strong>%</span>
+            </div>
+          </div>
+
+          <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+            <div class="text-xs font-semibold uppercase tracking-wider text-[var(--muted-foreground)]">Chief Complaints (Lakshana)</div>
+            <p id="cl-symptoms" class="text-sm leading-relaxed"></p>
+            <div class="text-xs pt-1 text-[var(--muted-foreground)]"><strong>Pulse/Tongue/Agni clue:</strong> <span id="cl-exam"></span></div>
+          </div>
+        </div>
+
+        <!-- 3-Stage Diagnostic Console -->
+        <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-4">
+          <div class="flex items-center gap-2 text-xs">
+            <span id="cl-st1" class="px-2.5 py-1 rounded-full font-semibold border">1. Dosha &amp; Srotas</span>
+            <span id="cl-st2" class="px-2.5 py-1 rounded-full font-semibold border">2. Agni &amp; Kriyakala</span>
+            <span id="cl-st3" class="px-2.5 py-1 rounded-full font-semibold border">3. Chikitsa Sutra</span>
+          </div>
+
+          <div id="cl-question-area" class="space-y-3">
+            <h4 id="cl-q-title" class="text-base font-bold"></h4>
+            <div id="cl-options" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
+          </div>
+
+          <div id="cl-log" class="space-y-2 pt-2 border-t border-[var(--border)]">
+            <div class="text-xs font-semibold text-[var(--muted-foreground)]">Vaidya Case Notes</div>
+            <div id="cl-notes-list" class="space-y-1.5 text-xs"></div>
+          </div>
+
+          <div id="cl-victory" class="hidden p-4 rounded-xl border text-xs sm:text-sm space-y-2" style="border-color:#2ca58d; background:rgba(44,165,141,0.1);">
+            <div class="serif-display text-base font-bold" style="color:#2ca58d;">Vyadhi Defeated! Diagnosis Confirmed</div>
+            <p id="cl-victory-summary" class="leading-relaxed"></p>
+            <button id="cl-victory-next" class="mt-1 px-4 py-2 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer">Treat Next Patient →</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: SM-2 MEMORY QUEUE ==================== -->
+    <section id="panel-srs" class="tab-panel hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-3">
+        <div>
+          <h2 class="serif-display text-lg font-bold">SM-2 Spaced Repetition Queue</h2>
+          <p class="text-xs text-[var(--muted-foreground)]">Cards you miss in 3D Type Lab, Dravyaguna or Shlokas automatically queue here with optimal review timing.</p>
+        </div>
+        <div class="flex items-center gap-2 text-xs">
+          <select id="srs-filter" class="px-2.5 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] cursor-pointer">
+            <option value="due">Due Now</option>
+            <option value="all">All Cards (Cram Mode)</option>
+            <option value="weak">Weakest Only</option>
+          </select>
+          <span id="srs-counter" class="mono-num font-bold px-2.5 py-1 rounded-lg bg-[var(--background)] border border-[var(--border)]">0 cards</span>
+        </div>
+      </div>
+
+      <div class="max-w-2xl mx-auto space-y-4">
+        <div id="srs-empty" class="hidden bg-[var(--card)] border border-[var(--border)] rounded-2xl p-8 text-center space-y-2">
+          <div class="serif-display text-lg font-bold" style="color:#2ca58d;">All caught up for today!</div>
+          <p class="text-xs text-[var(--muted-foreground)]">Switch filter to <strong>All Cards (Cram Mode)</strong> for pre-exam revision, or play the 3D Type Lab to keep your streak alive.</p>
+        </div>
+
+        <div id="srs-card-wrap" class="flashcard-perspective">
+          <div id="srs-card-inner" class="flashcard-inner relative w-full min-h-[260px] cursor-pointer">
+            <!-- Front -->
+            <div class="flashcard-face absolute inset-0 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-6 flex flex-col justify-between subtle-shadow">
+              <div class="flex items-center justify-between text-xs">
+                <span id="srs-cat" class="px-2 py-0.5 rounded-full border border-[var(--border)] font-semibold" style="color:#d4a344;">Category</span>
+                <span id="srs-interval" class="mono-num text-[var(--muted-foreground)]">New card</span>
+              </div>
+              <div class="text-center my-4 space-y-2">
+                <div class="text-xs text-[var(--muted-foreground)] uppercase tracking-wider">Recall Prompt</div>
+                <h3 id="srs-front-q" class="serif-display text-xl sm:text-2xl font-bold leading-snug"></h3>
+                <p id="srs-front-sub" class="text-xs text-[var(--muted-foreground)]"></p>
+              </div>
+              <div class="text-center text-xs text-[var(--muted-foreground)]">Tap card or press <kbd class="px-1.5 py-0.5 rounded bg-[var(--background)] border border-[var(--border)] mono-num">Space</kbd> to flip</div>
+            </div>
+            <!-- Back -->
+            <div class="flashcard-face flashcard-back absolute inset-0 bg-[var(--card)] border border-[var(--primary)] rounded-2xl p-6 flex flex-col justify-between subtle-shadow">
+              <div class="flex items-center justify-between text-xs">
+                <span class="font-semibold" style="color:#2ca58d;">Answer &amp; Correlation</span>
+                <span id="srs-ease" class="mono-num text-[var(--muted-foreground)]">Ease 2.50</span>
+              </div>
+              <div class="text-center my-3 space-y-2">
+                <h3 id="srs-back-a" class="serif-display text-xl font-bold"></h3>
+                <p id="srs-back-detail" class="text-xs sm:text-sm leading-relaxed text-[var(--muted-foreground)]"></p>
+                <p id="srs-back-hook" class="text-xs p-2 rounded-lg bg-[var(--background)] border border-[var(--border)]"></p>
+              </div>
+              <div class="text-center text-xs text-[var(--muted-foreground)]">Rate honestly so the schedule locks it into long-term memory</div>
+            </div>
+          </div>
+        </div>
+
+        <div id="srs-rate-bar" class="hidden grid grid-cols-4 gap-2 text-xs">
+          <button class="srs-rate py-2.5 rounded-xl border font-semibold cursor-pointer" data-q="1" style="border-color:#d9534f; color:#d9534f;">Again<br><span class="mono-num font-normal opacity-80">1 min</span></button>
+          <button class="srs-rate py-2.5 rounded-xl border font-semibold cursor-pointer" data-q="3" style="border-color:#e08b3b; color:#e08b3b;">Hard<br><span id="srs-lbl-hard" class="mono-num font-normal opacity-80">1d</span></button>
+          <button class="srs-rate py-2.5 rounded-xl border font-semibold cursor-pointer" data-q="4" style="border-color:#2ca58d; color:#2ca58d;">Good<br><span id="srs-lbl-good" class="mono-num font-normal opacity-80">3d</span></button>
+          <button class="srs-rate py-2.5 rounded-xl border font-semibold cursor-pointer" data-q="5" style="border-color:#58b2dc; color:#58b2dc;">Easy<br><span id="srs-lbl-easy" class="mono-num font-normal opacity-80">6d</span></button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: SURVIVAL GUIDE & 10-MARK BLUEPRINTS ==================== -->
+    <section id="panel-guide" class="tab-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3">
+        <div>
+          <h2 class="serif-display text-lg sm:text-xl font-bold">The Honest BAMS Survival Playbook</h2>
+          <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-0.5">Every major struggle BAMS students actually face — and the exact study system to beat each one.</p>
+        </div>
+        <div id="survival-grid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <!-- 10-Mark Exam Answer Blueprint Generator -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 sm:p-5 space-y-3 subtle-shadow">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 class="serif-display text-lg font-bold">10-Mark NCISM Answer Blueprint Builder</h3>
+            <p class="text-xs text-[var(--muted-foreground)]">Examiners scan for structure first. Pick a topic to see the exact marks breakdown &amp; diagram checklist.</p>
+          </div>
+          <div class="flex gap-2">
+            <select id="bp-select" class="px-3 py-1.5 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs font-medium cursor-pointer"></select>
+            <button id="bp-copy" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold cursor-pointer">Copy Skeleton</button>
+          </div>
+        </div>
+        <div id="bp-content" class="grid grid-cols-1 md:grid-cols-5 gap-2.5"></div>
+        <div id="bp-diagram-tip" class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-xs"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 7: PROGRESS & ANALYTICS ==================== -->
+    <section id="panel-progress" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4">
+          <div class="text-xs text-[var(--muted-foreground)]">Current Rank</div>
+          <div id="pr-rank" class="serif-display text-lg font-bold mt-1">Shishya</div>
+          <div id="pr-level" class="text-xs mono-num text-[var(--muted-foreground)]">Level 1</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4">
+          <div class="text-xs text-[var(--muted-foreground)]">Total XP</div>
+          <div id="pr-xp" class="mono-num text-xl font-bold mt-1" style="color:#d4a344;">0</div>
+          <div class="text-xs text-[var(--muted-foreground)]">Across all labs</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4">
+          <div class="text-xs text-[var(--muted-foreground)]">Best Typing WPM</div>
+          <div id="pr-wpm" class="mono-num text-xl font-bold mt-1" style="color:#2ca58d;">0</div>
+          <div class="text-xs text-[var(--muted-foreground)]">3D &amp; Latin Labs</div>
+        </div>
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4">
+          <div class="text-xs text-[var(--muted-foreground)]">Terms Locked</div>
+          <div id="pr-locked" class="mono-num text-xl font-bold mt-1" style="color:#58b2dc;">0</div>
+          <div class="text-xs text-[var(--muted-foreground)]">Active recall wins</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+        <div class="lg:col-span-7 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3">
+          <h3 class="serif-display text-base font-bold">Subject Mastery Breakdown</h3>
+          <div id="pr-bars" class="space-y-3"></div>
+        </div>
+        <div class="lg:col-span-5 bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-3 flex flex-col justify-between">
+          <div>
+            <h3 class="serif-display text-base font-bold">Unlocked Badges</h3>
+            <div id="pr-badges" class="grid grid-cols-2 gap-2 mt-2.5 text-xs"></div>
+          </div>
+          <div class="pt-3 border-t border-[var(--border)] flex flex-wrap gap-2 justify-between items-center text-xs">
+            <div class="flex gap-2">
+              <button id="pr-export" class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:border-[var(--primary)] font-semibold cursor-pointer">Export Backup</button>
+              <label class="px-3 py-1.5 rounded-lg border border-[var(--border)] hover:border-[var(--primary)] font-semibold cursor-pointer">
+                Import <input id="pr-import" type="file" accept=".json" class="hidden" />
+              </label>
+            </div>
+            <button id="pr-reset" class="text-[var(--error)] underline cursor-pointer">Reset Progress</button>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="max-w-7xl mx-auto px-3 sm:px-5 py-6 text-center text-xs text-[var(--muted-foreground)]">
+    VaidyaQuest · Built for NCISM BAMS 1st–3rd Prof Mastery · Progress saves automatically on this device
+  </footer>
+
+<script>
+(() => {
+  'use strict';
+
+  /* =========================================================
+     1. RICH, VERIFIED BAMS CURRICULUM DATA
+  ========================================================= */
+
+  const MODELS_3D = {
+    cell: {
+      id: 'cell',
+      title: 'Eukaryotic Cell (Kosha)',
+      sub: 'Kriya Sharir & Cell Physiology',
+      prof: '1st Prof',
+      cameraDist: 420,
+      parts: [
+        {
+          id: 'nucleus', name: 'Nucleus', sanskrit: 'Kendraka', pos: [0, 0, 0], size: [46, 42, 42], shape: 'sphere', color: '#6b7fd7',
+          clue: 'Double-membrane command center storing chromatin DNA and directing cellular synthesis.',
+          ayu: 'Parallels Prana-regulated genetic memory (Beeja Bhaga / Beeja Bhaga Avayava) transmitting hereditary traits.',
+          mnemonic: 'Think "Kendraka = Kendra (center)" — governs transcription like an acharya governing a gurukul.',
+          subject: 'Kriya Sharir'
+        },
+        {
+          id: 'nucleolus', name: 'Nucleolus', sanskrit: 'Kendra-bindu', pos: [12, -8, 12], size: [16, 16, 16], shape: 'sphere', color: '#c4b5fd',
+          clue: 'Dense non-membranous sphere inside the nucleus where rRNA and ribosomal subunits are assembled.',
+          ayu: 'Core site of cellular constructive metabolism (analogous to localized Ojas/Tejas nucleus initiation).',
+          mnemonic: 'NucleoLUS = rRNA factory (Little ribosome maker).',
+          subject: 'Kriya Sharir'
+        },
+        {
+          id: 'mitochondria', name: 'Mitochondria', sanskrit: 'Sutra-kanika', pos: [-92, 40, 48], size: [34, 18, 18], rot: [0.3, 0.5, 0.4], shape: 'capsule', color: '#e86a4a',
+          clue: 'Double-membrane organelle with folded cristae generating ATP through oxidative phosphorylation.',
+          ayu: 'Classic correlation to cellular Agni (Bhutagni / Dhatvagni) — transforms substrate into usable bio-energy (ATP).',
+          mnemonic: 'Mitochondria = Mighty ATP fire (Agni of the cell). Viva trap: has its OWN circular mtDNA!',
+          subject: 'Kriya Sharir'
+        },
+        {
+          id: 'rough_er', name: 'Rough ER', sanskrit: 'Karkasha Antardravyi Jalika', pos: [-54, -22, -26], size: [36, 14, 24], shape: 'ribbon', color: '#3aa89d',
+          clue: 'Flattened membrane cisternae studded with ribosomes that fold and process secretory proteins.',
+          ayu: 'Supports Poshana (nourishment) & structural Dhatu protein building.',
+          mnemonic: 'Rough = Ribosomes attached → produces proteins exported outside the cell.',
+          subject: 'Kriya Sharir'
+        },
+        {
+          id: 'smooth_er', name: 'Smooth ER', sanskrit: 'Shlakshna Antardravyi Jalika', pos: [74, -46, -40], size: [26, 20, 16], shape: 'tubecluster', color: '#4fc3b0',
+          clue: 'Ribosome-free tubular network synthesizing lipids, steroid hormones, and detoxifying drugs.',
+          ayu: 'Mirrors Meda-Dhatvagni (lipid metabolism) & hepatic Shodhana (detoxification) function.',
+          mnemonic: 'Smooth = Steroids, Sugar (glycogen), detox, Stores Ca²⁺ in muscle (SR).',
+          subject: 'Kriya Sharir'
+        },
+        {
+          id: 'golgi', name: 'Golgi Apparatus', sanskrit: 'Golgi-kaya', pos: [68, 36, 50], size: [32, 22, 16], shape: 'stack', color: '#e8b44c',
+          clue: 'Stacked flattened sacs (cis → trans) that modify, glycosylate, sort, and package proteins into vesicles.',
+          ayu: 'Comparable to Srotas-level transport sorting & targeted dispatch of Sara (essence) to Dhatus.',
+          mnemonic: 'Golgi = "Google Maps / Post Office" of the cell — cis receives, trans ships.',
+          subject: 'Kriya Sharir'
+        },
+        {
+          id: 'lysosome', name: 'Lysosome', sanskrit: 'Laya-kaya', pos: [-30, 82, 54], size: [19, 19, 19], shape: 'sphere', color: '#d95370',
+          clue: 'Acidic vesicle loaded with hydrolytic enzymes digesting worn organelles and engulfed microbes.',
+          ayu: 'Cellular Pachaka/Kitta disposal (autophagy mirrors Langhana clearing intracellular Ama!).',
+          mnemonic: 'Lysosome = "Suicide bag" — pH ~4.8; remember Tay-Sachs / lysosomal storage MCQ!',
+          subject: 'Kriya Sharir'
+        },
+        {
+          id: 'ribosome', name: 'Ribosome', sanskrit: 'Ribosome', pos: [-16, -68, 68], size: [11, 11, 11], shape: 'dots', color: '#f3d478',
+          clue: 'Non-membranous 80S RNA-protein particles that translate mRNA codons into polypeptide chains.',
+          ayu: 'Primary molecular assembly step before Dhatu-poshana.',
+          mnemonic: 'Eukaryotic = 80S (60S+40S); Prokaryotic/Mitochondrial = 70S (50S+30S). Top MCQ!',
+          subject: 'Kriya Sharir'
+        },
+        {
+          id: 'centrosome', name: 'Centrosome', sanskrit: 'Kendra-taraka', pos: [34, 72, -52], size: [16, 16, 16], shape: 'cross', color: '#58b2dc',
+          clue: 'Organizes microtubules with a pair of perpendicular centrioles to build the mitotic spindle.',
+          ayu: 'Coordinates balanced cellular division (Vriddhi) during tissue regeneration.',
+          mnemonic: '9+0 triplet microtubule arrangement inside centrioles (cilia = 9+2!).',
+          subject: 'Kriya Sharir'
+        },
+        {
+          id: 'membrane', name: 'Plasma Membrane', sanskrit: 'Kosha-kala', pos: [118, 0, 26], size: [134, 134, 134], shape: 'shell', color: '#5ec9b6',
+          clue: 'Selectively permeable phospholipid bilayer with embedded proteins (fluid mosaic model).',
+          ayu: 'Comparable to Kala (limiting boundary tissue protecting inner Dhatu integrity).',
+          mnemonic: 'Amphipathic phospholipids: hydrophilic heads OUT, hydrophobic tails IN (Singer & Nicolson 1972).',
+          subject: 'Kriya Sharir'
+        }
+      ]
+    },
+
+    heart: {
+      id: 'heart',
+      title: 'Human Heart (Hridaya)',
+      sub: 'Rachana Sharir · Beating Circulation',
+      prof: '1st Prof',
+      cameraDist: 430,
+      beat: true,
+      parts: [
+        {
+          id: 'right_atrium', name: 'Right Atrium', sanskrit: 'Dakshina Alinda', pos: [-54, -22, 22], size: [34, 34, 30], shape: 'sphere', color: '#4f7ec9',
+          clue: 'Upper-right chamber receiving deoxygenated blood from SVC, IVC, and coronary sinus; houses SA node.',
+          ayu: 'Part of right Hridaya cavity receiving Rasa-Rakta circulation prior to pulmonary oxygenation.',
+          mnemonic: 'SA node lives near SVC opening — natural pacemaker fired by Prana Vayu analogy.',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'left_atrium', name: 'Left Atrium', sanskrit: 'Vama Alinda', pos: [42, -32, -16], size: [32, 30, 28], shape: 'sphere', color: '#d95757',
+          clue: 'Posterior chamber receiving oxygenated blood from four pulmonary veins and emptying via mitral valve.',
+          ayu: 'Forms the base posteriorly; oxygenated Rasa-Rakta enters from Phuphphusa (lungs).',
+          mnemonic: 'Left Atrium = most posterior chamber (compresses esophagus when enlarged → dysphagia!).',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'right_ventricle', name: 'Right Ventricle', sanskrit: 'Dakshina Nilaya', pos: [-30, 42, 34], size: [36, 46, 32], shape: 'sphere', color: '#3b66ab',
+          clue: 'Anterior crescentic chamber pumping deoxygenated blood through the pulmonary valve to the lungs.',
+          ayu: 'Propels venous blood to Phuphphusa for Ambarapiyusha (O₂) exchange.',
+          mnemonic: 'RV forms MOST of the anterior (sternocostal) surface of the heart — classic anatomy MCQ!',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'left_ventricle', name: 'Left Ventricle', sanskrit: 'Vama Nilaya', pos: [34, 52, 10], size: [40, 52, 36], shape: 'sphere', color: '#c43e3e',
+          clue: 'Thickest-walled muscular chamber (~3x RV) pumping oxygenated blood into the systemic aorta.',
+          ayu: 'Seat of Vyana Vayu propulsion driving Rasa-Rakta throughout the entire body (Sarva-Sharira).',
+          mnemonic: 'Apex of heart = LV only, located at Left 5th ICS, 9 cm from midline (midclavicular line).',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'aorta', name: 'Aorta', sanskrit: 'Mahadhamani', pos: [8, -82, 4], size: [22, 60, 22], shape: 'arch', color: '#e65545',
+          clue: 'Largest elastic artery arching superiorly from the LV giving brachiocephalic, left carotid & subclavian branches.',
+          ayu: 'Main root Dhamani channel distributing vital Poshaka Rasa (Sushruta: Dashamula Dhamanis).',
+          mnemonic: 'BCS branches in order: Brachiocephalic → left Common Carotid → left Subclavian.',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'svc', name: 'Superior Vena Cava', sanskrit: 'Urdhva Mahashira', pos: [-62, -88, 12], size: [15, 56, 15], shape: 'tube', color: '#4c88c4',
+          clue: 'Large valveless vein draining head, neck, upper limbs, and thorax into the right atrium.',
+          ayu: 'Major returning Sira draining Urdhwanga venous blood back to Hridaya.',
+          mnemonic: 'Formed by union of Right + Left Brachiocephalic veins behind right 1st costal cartilage.',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'pulm_artery', name: 'Pulmonary Artery', sanskrit: 'Phuphphusa Dhamani', pos: [-8, -28, 44], size: [16, 46, 16], shape: 'tube_diag', color: '#3996b8',
+          clue: 'Carries deoxygenated blood from right ventricle to both lungs; splits into left & right branches.',
+          ayu: 'Exception among arteries — transports impure blood to Phuphphusa (lungs).',
+          mnemonic: 'Ligamentum arteriosum connects left pulmonary artery to arch of aorta (fetal ductus!).',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'pulm_vein', name: 'Pulmonary Vein', sanskrit: 'Phuphphusa Shira', pos: [82, -26, -12], size: [12, 34, 12], shape: 'tube_h', color: '#e06c6c',
+          clue: 'Returns oxygen-rich blood directly from lung alveoli to the smooth posterior wall of the left atrium.',
+          ayu: 'Exception among veins — returns oxygenated life-sustaining blood to Hridaya.',
+          mnemonic: '4 pulmonary veins (2 left, 2 right) with NO valves.',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'coronary', name: 'Coronary Artery', sanskrit: 'Hrid-dhamani', pos: [4, 24, 52], size: [8, 44, 8], shape: 'coronary', color: '#f2b84b',
+          clue: 'Arises from ascending aorta just above aortic valve sinuses to nourish the myocardium itself.',
+          ayu: 'Direct nutrition channel to Hridaya — blockage correlates to severe Vata-Kaphaja Hridroga.',
+          mnemonic: 'Coronary arteries fill mainly during DIASTOLE! (Favorite viva trap.)',
+          subject: 'Rachana Sharir'
+        }
+      ]
+    },
+
+    brain: {
+      id: 'brain',
+      title: 'Human Brain (Mastishka)',
+      sub: 'Shiro-Marma & Nervous System',
+      prof: '1st Prof',
+      cameraDist: 420,
+      parts: [
+        {
+          id: 'frontal', name: 'Frontal Lobe', sanskrit: 'Lalata Khanda', pos: [0, -34, 58], size: [64, 44, 42], shape: 'sphere', color: '#d4a344',
+          clue: 'Anterior cortex governing executive planning, voluntary motor strip, personality & Broca speech area.',
+          ayu: 'Seat of Buddhi/Dhi discrimination & Sankalpa; near Sthapani Marma externally.',
+          mnemonic: 'Precentral gyrus = primary Motor; Broca (44,45) = spoken speech production.',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'parietal', name: 'Parietal Lobe', sanskrit: 'Parshva-Shirsha', pos: [0, -58, -8], size: [68, 36, 48], shape: 'sphere', color: '#3ea69b',
+          clue: 'Superior cortex processing touch, pain, temperature, proprioception & spatial awareness.',
+          ayu: 'Correlates to Sparshanendriya (tactile sense) perception; sits beneath Adhipati Marma vertex.',
+          mnemonic: 'Postcentral gyrus = Sensory strip (Brodmann 3,1,2) — P for Parietal & Pain/Pressure.',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'temporal', name: 'Temporal Lobe', sanskrit: 'Shankha Khanda', pos: [-68, 12, 8], size: [34, 30, 56], shape: 'sphere', color: '#58b2dc',
+          clue: 'Lateral lobe under the temple hosting auditory cortex, Wernicke speech comprehension & memory.',
+          ayu: 'Correlates to Shrotrendriya (hearing) & Smriti storage; externally flanked by Shankha Marma.',
+          mnemonic: 'Wernicke (22) lesion → fluent jargon aphasia ("word salad"); Hippocampus deep inside!',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'occipital', name: 'Occipital Lobe', sanskrit: 'Pashchima Khanda', pos: [0, -14, -76], size: [54, 36, 32], shape: 'sphere', color: '#e07a5f',
+          clue: 'Posterior pole housing primary visual cortex (Brodmann 17) along the calcarine sulcus.',
+          ayu: 'Correlates to Chakshurendriya (visual processing) mediated by Alochaka Pitta.',
+          mnemonic: 'Occipital = Optic / Eyes; supplied mainly by Posterior Cerebral Artery (PCA).',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'cerebellum', name: 'Cerebellum', sanskrit: 'Laghu-Mastishka', pos: [0, 56, -54], size: [58, 28, 32], shape: 'sphere', color: '#8ab17d',
+          clue: 'Posterior fossa "little brain" regulating balance, posture, muscle tone & fine motor coordination.',
+          ayu: 'Key functional correlate to Vata-governed balanced Gati & Chesta (coordinated movement).',
+          mnemonic: 'Mnemonic: "VAN-DAN" / ataxia, intention tremor, dysdiadochokinesia (ipsilateral signs!).',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'brainstem', name: 'Brainstem', sanskrit: 'Mastishka-Stambha', pos: [0, 74, 0], size: [22, 48, 22], shape: 'tube', color: '#c4839e',
+          clue: 'Midbrain, pons, and medulla controlling respiration, heart rate, swallowing & cranial nerve nuclei.',
+          ayu: 'Life-sustaining vital nexus aligned with Prana Vayu autonomic rhythm & Krikata-adjacent axis.',
+          mnemonic: 'Pons + Medulla = Respiratory centers (Pneumotaxic, Apneustic, DRG/VRG).',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'thalamus', name: 'Thalamus', sanskrit: 'Chetana-Dvara', pos: [0, 0, 0], size: [30, 20, 26], shape: 'sphere', color: '#c4b5fd',
+          clue: 'Deep egg-shaped relay station routing ALL sensory pathways (except olfaction) to cortex.',
+          ayu: 'Acts as gateway coordinating Indriya signals to Manas & Buddhi.',
+          mnemonic: 'EVERY sense passes through Thalamus EXCEPT Smell (olfaction!). Classic MCQ.',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'hypothalamus', name: 'Hypothalamus', sanskrit: 'Adho-Chetana', pos: [0, 26, 22], size: [18, 15, 16], shape: 'sphere', color: '#f2c96b',
+          clue: 'Master autonomic & endocrine thermostat governing hunger, thirst, circadian rhythm & pituitary.',
+          ayu: 'Integrates Nidra, Kshudha, Trishna & thermal balance (Pitta-Vata homeostasis).',
+          mnemonic: 'Lateral = Hunger; Ventromedial = Satiety; Suprachiasmatic = Circadian clock!',
+          subject: 'Rachana Sharir'
+        }
+      ]
+    },
+
+    marma: {
+      id: 'marma',
+      title: 'Marma & Shadanga Body',
+      sub: 'Sushruta Sharir · 10 High-Yield Marmas',
+      prof: '1st Prof',
+      cameraDist: 470,
+      isBody: true,
+      parts: [
+        {
+          id: 'adhipati', name: 'Adhipati', sanskrit: 'Adhipati Marma', pos: [0, -138, 6], size: [11, 11, 11], shape: 'node', color: '#ef4444',
+          clue: 'Vertex/crown Sandhi Marma (1/2 angula) — Sadya Pranahara (rapidly fatal on severe injury).',
+          ayu: 'Type: Sadya Pranahara · Structure: Sandhi Marma · Location: Above the junction of skull sutures (murdhni).',
+          mnemonic: 'Adhipati = "King of all Marmas" at the crown (corresponds to superior sagittal sinus / torcula region).',
+          subject: 'Marma Vigyan'
+        },
+        {
+          id: 'sthapani', name: 'Sthapani', sanskrit: 'Sthapani Marma', pos: [0, -118, 22], size: [10, 10, 10], shape: 'node', color: '#f97316',
+          clue: 'Sira Marma strictly BETWEEN the eyebrows — Vishalyaghna (fatal only when foreign object is removed).',
+          ayu: 'Type: Vishalyaghna · Structure: Sira Marma · Pramana: 1/2 angula · Ajna Chakra site.',
+          mnemonic: 'Only 3 Vishalyaghna Marmas: 2 Utkshepa + 1 Sthapani! (Top NCISM MCQ.)',
+          subject: 'Marma Vigyan'
+        },
+        {
+          id: 'shankha', name: 'Shankha', sanskrit: 'Shankha Marma', pos: [20, -116, 10], size: [10, 10, 10], shape: 'node', color: '#ef4444',
+          clue: 'Temple Asthi Marma (1/2 angula) over pterion — Sadya Pranahara due to middle meningeal artery.',
+          ayu: 'Type: Sadya Pranahara · Structure: Asthi Marma · Bilateral (2 in number).',
+          mnemonic: 'Pterion = thinnest skull H-suture; rupture causes extradural hematoma (lucid interval!).',
+          subject: 'Marma Vigyan'
+        },
+        {
+          id: 'hridaya_m', name: 'Hridaya', sanskrit: 'Hridaya Marma', pos: [0, -48, 24], size: [13, 13, 13], shape: 'node', color: '#ef4444',
+          clue: 'Chest Sira Marma (4 angula) — one of the Trimarmas; Sadya Pranahara.',
+          ayu: 'Type: Sadya Pranahara · Structure: Sira Marma · One of 3 Mahamarmas (Shiras, Hridaya, Basti).',
+          mnemonic: 'Charaka Trimarma = Shiras + Hridaya + Basti (all 4-angula or vital seats of Prana!).',
+          subject: 'Marma Vigyan'
+        },
+        {
+          id: 'nabhi', name: 'Nabhi', sanskrit: 'Nabhi Marma', pos: [0, 0, 24], size: [12, 12, 12], shape: 'node', color: '#ef4444',
+          clue: 'Umbilical Sira Marma (4 angula) — origin of Siras per Sushruta; Sadya Pranahara.',
+          ayu: 'Type: Sadya Pranahara · Structure: Sira Marma · Pramana: 4 angula (Swapani-tala).',
+          mnemonic: 'Nabhi = root hub of embryonic circulation (umbilical vein/arteries) & Samana Vayu.',
+          subject: 'Marma Vigyan'
+        },
+        {
+          id: 'basti', name: 'Basti', sanskrit: 'Basti Marma', pos: [0, 32, 22], size: [12, 12, 12], shape: 'node', color: '#ef4444',
+          clue: 'Suprapubic urinary bladder Snayu Marma (4 angula) — Sadya Pranahara & a Trimarma.',
+          ayu: 'Type: Sadya Pranahara · Structure: Snayu Marma (note Ashmari surgery caution!).',
+          mnemonic: 'Note: Basti = Snayu Marma (NOT Sira!). Classic exam trap vs Hridaya/Nabhi.',
+          subject: 'Marma Vigyan'
+        },
+        {
+          id: 'kshipra', name: 'Kshipra', sanskrit: 'Kshipra Marma', pos: [68, 42, 14], size: [10, 10, 10], shape: 'node', color: '#eab308',
+          clue: '1st web space (between thumb & index) Snayu Marma — Kalantara Pranahara (delayed fatality).',
+          ayu: 'Type: Kalantara Pranahara · Structure: Snayu Marma · Pramana: 1/2 angula · 4 total (hands & feet).',
+          mnemonic: 'Kshipra = quick death by convulsions (akshepaka) if punctured deeply; 1st web space!',
+          subject: 'Marma Vigyan'
+        },
+        {
+          id: 'talahridaya', name: 'Talahridaya', sanskrit: 'Talahridaya Marma', pos: [74, 52, 8], size: [10, 10, 10], shape: 'node', color: '#eab308',
+          clue: 'Center of palm (or sole) Mamsa Marma — Kalantara Pranahara.',
+          ayu: 'Type: Kalantara Pranahara · Structure: Mamsa Marma · Pramana: 1/2 angula.',
+          mnemonic: 'Aligned straight down from middle finger (Madhyama anguli) in center of palm.',
+          subject: 'Marma Vigyan'
+        },
+        {
+          id: 'indrabasti', name: 'Indrabasti', sanskrit: 'Indrabasti Marma', pos: [-54, -2, 8], size: [10, 10, 10], shape: 'node', color: '#eab308',
+          clue: 'Mid-forearm (and mid-calf!) Mamsa Marma — Kalantara Pranahara due to deep vessel hemorrhage.',
+          ayu: 'Type: Kalantara Pranahara · Structure: Mamsa Marma · 4 total (2 forearms + 2 calves).',
+          mnemonic: 'Indrabasti = "belly of calf/forearm muscle" — Shonitakshaya (blood loss) danger.',
+          subject: 'Marma Vigyan'
+        },
+        {
+          id: 'janu', name: 'Janu', sanskrit: 'Janu Marma', pos: [24, 92, 14], size: [11, 11, 11], shape: 'node', color: '#38bdf8',
+          clue: 'Knee joint Sandhi Marma (3 angula) — Vaikalyakara (causes permanent deformity / limping).',
+          ayu: 'Type: Vaikalyakara · Structure: Sandhi Marma · Injury leads to Khanjata (lameness).',
+          mnemonic: 'Color rule: Red = Sadya · Orange = Vishalyaghna · Gold = Kalantara · Cyan = Vaikalyakara!',
+          subject: 'Marma Vigyan'
+        }
+      ]
+    },
+
+    kidney: {
+      id: 'kidney',
+      title: 'Kidney & Nephron (Vrikka)',
+      sub: 'Mutravaha Srotas · Renal Physiology',
+      prof: '1st Prof',
+      cameraDist: 420,
+      parts: [
+        {
+          id: 'cortex', name: 'Renal Cortex', sanskrit: 'Vrikka Bahyastara', pos: [-50, -34, 18], size: [34, 52, 24], shape: 'sphere', color: '#c46a52',
+          clue: 'Outer granular zone housing renal corpuscles (Bowman’s capsules), PCT, and DCT.',
+          ayu: 'Primary blood-filtration border forming early Drava-Mala (Mutra) separation.',
+          mnemonic: 'Cortex = "Corpuscles & Convoluted tubules" (granular appearance!).',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'medulla', name: 'Renal Medulla', sanskrit: 'Vrikka Antahstara', pos: [-16, 8, 22], size: [26, 36, 20], shape: 'sphere', color: '#9e3e3e',
+          clue: 'Inner striated zone formed by renal pyramids holding loops of Henle & collecting ducts.',
+          ayu: 'Concentration site regulating fluid retention vs excretion (Kleda balance).',
+          mnemonic: 'Medullary osmolar gradient peaks at ~1200 mOsm/L (countercurrent multiplier!).',
+          subject: 'Kriya Sharir'
+        },
+        {
+          id: 'pelvis', name: 'Renal Pelvis', sanskrit: 'Vrikka Droni', pos: [20, 6, 8], size: [24, 24, 22], shape: 'sphere', color: '#e6c56f',
+          clue: 'Funnel-shaped basin inside the renal sinus collecting urine from major calyces into ureter.',
+          ayu: 'Funnel of Mutravaha Srotas; classic site for staghorn Mutrashmari calculi.',
+          mnemonic: 'Minor calyces → Major calyces → Renal Pelvis → Ureter (at UPJ!).',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'ureter', name: 'Ureter', sanskrit: 'Gavini', pos: [38, 76, 4], size: [12, 74, 12], shape: 'tube', color: '#d9ae52',
+          clue: '25–30 cm retroperitoneal muscular tube carrying urine by peristalsis to urinary bladder.',
+          ayu: 'Mutravaha conduit descending from Vrikka-Droni to Basti.',
+          mnemonic: '3 constrictions where stones stick: UPJ, pelvic brim (iliac crossing), UVJ!',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'renal_artery', name: 'Renal Artery', sanskrit: 'Vrikka Dhamani', pos: [70, -18, 12], size: [14, 46, 14], shape: 'tube_h', color: '#e04f4f',
+          clue: 'Branch of abdominal aorta at L1-L2 delivering ~20–25% of total cardiac output to kidneys.',
+          ayu: 'Supplies Rakta-Kleda for continuous physiological filtration.',
+          mnemonic: 'Mnemonic at hilum anterior→posterior: V-A-P (Vein, Artery, Pelvis)!',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'renal_vein', name: 'Renal Vein', sanskrit: 'Vrikka Shira', pos: [68, 16, 22], size: [14, 46, 14], shape: 'tube_h', color: '#4782c4',
+          clue: 'Returns filtered blood from kidney hilum directly into the inferior vena cava.',
+          ayu: 'Returns purified Sara-Rakta to systemic circulation.',
+          mnemonic: 'Left renal vein is LONGER (crosses front of aorta below SMA → Nutcracker syndrome!).',
+          subject: 'Rachana Sharir'
+        },
+        {
+          id: 'glomerulus', name: 'Glomerulus', sanskrit: 'Keshika-Guccha', pos: [-48, -62, 26], size: [15, 15, 15], shape: 'dots', color: '#ff7070',
+          clue: 'High-pressure capillary tuft inside Bowman’s capsule generating ~125 mL/min GFR.',
+          ayu: 'Ultrafiltration sieve selectively passing Kleda while retaining large plasma proteins.',
+          mnemonic: 'Normal GFR ≈ 125 mL/min (~180 L/day!), yet 99% is reabsorbed → ~1.5 L urine.',
+          subject: 'Kriya Sharir'
+        },
+        {
+          id: 'henle', name: 'Loop of Henle', sanskrit: 'Henle-Pasha', pos: [-16, 58, 22], size: [12, 34, 12], shape: 'loop', color: '#58b2dc',
+          clue: 'U-shaped hairpin tubule establishing hyperosmotic medulla; descending = water, ascending = Na⁺/K⁺/2Cl⁻.',
+          ayu: 'Maintains Udaka-Kleda balance; action site of loop diuretics.',
+          mnemonic: 'Thick ascending limb = impermeable to water (diluting segment → furosemide site!).',
+          subject: 'Kriya Sharir'
+        }
+      ]
+    }
+  };
+
+  const DRAVYAS = [
+    { id:'ashwagandha', name:'Ashwagandha', latin:'Withania somnifera', family:'Solanaceae', rasa:'Tikta, Katu, Madhura', guna:'Laghu, Snigdha', virya:'Ushna', vipaka:'Madhura', dosha:'Vata-Kaphahara', karma:'Balya, Rasayana, Nidrajanana', part:'Moola (Root)', hook:'Horse-smell (Ashwa) = stallion stamina; Solanaceae trap! Ushna + Madhura vipaka.' },
+    { id:'brahmi', name:'Brahmi', latin:'Bacopa monnieri', family:'Scrophulariaceae / Plantaginaceae', rasa:'Tikta', guna:'Laghu', virya:'Sheeta', vipaka:'Madhura', dosha:'Tridoshahara (V-K)', karma:'Medhya, Ayushya, Smritivardhaka', part:'Panchanga (Whole)', hook:'Medhya Rasayana — Sheeta virya cools sharp Pitta mind while Madhura vipaka nourishes Majja.' },
+    { id:'amalaki', name:'Amalaki', latin:'Phyllanthus emblica', family:'Phyllanthaceae / Euphorbiaceae', rasa:'Pancharasa (Alavana, Amla+)', guna:'Guru, Ruksha, Sheeta', virya:'Sheeta', vipaka:'Madhura', dosha:'Tridoshahara (Pitta+)', karma:'Rasayana, Chakshushya, Vayasthapana', part:'Phala (Fruit)', hook:'Exception alert: Sour (Amla) yet SHEETA Virya! King of Rasayanas (Chyawanprash base).' },
+    { id:'haritaki', name:'Haritaki', latin:'Terminalia chebula', family:'Combretaceae', rasa:'Pancharasa (Alavana, Kashaya+)', guna:'Laghu, Ruksha', virya:'Ushna', vipaka:'Madhura', dosha:'Tridoshahara (Vata+)', karma:'Anulomana, Deepana, Rasayana', part:'Phala (Fruit)', hook:'"Mother of herbs" — Anulomana moves Apana Vata smoothly downward.' },
+    { id:'vibhitaki', name:'Vibhitaki', latin:'Terminalia bellirica', family:'Combretaceae', rasa:'Kashaya', guna:'Ruksha, Laghu', virya:'Ushna', vipaka:'Madhura', dosha:'Kapha-Pittahara', karma:'Chedana, Kasahara, Keshya', part:'Phala (Fruit)', hook:'Triphala’s Kapha specialist (3rd member alongside Haritaki & Amalaki!).' },
+    { id:'guduchi', name:'Guduchi', latin:'Tinospora cordifolia', family:'Menispermaceae', rasa:'Tikta, Kashaya', guna:'Guru, Snigdha', virya:'Ushna', vipaka:'Madhura', dosha:'Tridoshahara', karma:'Jwaraghna, Rasayana, Immunomodulator', part:'Kanda (Stem)', hook:'Amrita! Tikta-Kashaya yet USHNA Virya + Madhura Vipaka — ideal in chronic Jwara!' },
+    { id:'tulsi', name:'Tulsi', latin:'Ocimum sanctum', family:'Lamiaceae', rasa:'Katu, Tikta', guna:'Laghu, Ruksha', virya:'Ushna', vipaka:'Katu', dosha:'Kapha-Vatahara', karma:'Shwasahara, Krimighna, Hridya', part:'Patra, Beeja, Moola', hook:'All fiery/sharp: Katu-Tikta · Ushna · Katu — melts Kapha in Pranavaha Srotas.' },
+    { id:'arjuna', name:'Arjuna', latin:'Terminalia arjuna', family:'Combretaceae', rasa:'Kashaya', guna:'Laghu, Ruksha', virya:'Sheeta', vipaka:'Katu', dosha:'Kapha-Pittahara', karma:'Hridya, Sandhaniya, Raktapittahara', part:'Twak (Bark)', hook:'Cardiac hero! Remember "Terminalia" trio: Arjuna, Haritaki, Vibhitaki = ALL Combretaceae!' },
+    { id:'guggulu', name:'Guggulu', latin:'Commiphora mukul', family:'Burseraceae', rasa:'Tikta, Katu', guna:'Laghu, Ruksha, Tikshna, Vishada', virya:'Ushna', vipaka:'Katu', dosha:'Tridoshahara (V-K)', karma:'Lekhana, Sandhaniya, Vedanasthapana', part:'Niryasa (Gum Resin)', hook:'Scraping (Lekhana) resin for Medoroga, Amavata & lipid control (note purana vs navina!).' },
+    { id:'nimba', name:'Nimba', latin:'Azadirachta indica', family:'Meliaceae', rasa:'Tikta, Kashaya', guna:'Laghu', virya:'Sheeta', vipaka:'Katu', dosha:'Kapha-Pittahara', karma:'Kushthaghna, Krimighna, Kandughna', part:'Twak, Patra, Beeja', hook:'Classic bitter skin shield: Tikta + Sheeta cools Pitta/Rakta inflammation.' },
+    { id:'vasa', name:'Vasa', latin:'Justicia adhatoda', family:'Acanthaceae', rasa:'Tikta, Kashaya', guna:'Laghu, Ruksha', virya:'Sheeta', vipaka:'Katu', dosha:'Kapha-Pittahara', karma:'Kasahara, Raktapittahara, Shwasahara', part:'Patra (Leaf)', hook:'"No TB/bleeding cough survives near Vasa!" Contains vasicine bronchodilator.' },
+    { id:'pippali', name:'Pippali', latin:'Piper longum', family:'Piperaceae', rasa:'Katu', guna:'Laghu, Snigdha, Tikshna', virya:'Anushna-Sheeta', vipaka:'Madhura', dosha:'Vata-Kaphahara', karma:'Rasayana, Deepana, Kasahara', part:'Phala (Fruit)', hook:'TOP EXAM TRAP: Katu taste yet ANUSHNA-SHEETA Virya & MADHURA Vipaka! (Vardhamana Pippali).' },
+    { id:'shunthi', name:'Shunthi', latin:'Zingiber officinale', family:'Zingiberaceae', rasa:'Katu', guna:'Laghu, Snigdha', virya:'Ushna', vipaka:'Madhura', dosha:'Vata-Kaphahara', karma:'Deepana, Pachana, Amavatahara', part:'Kanda (Rhizome)', hook:'Dry ginger = Vishwabheshaja (universal medicine) — great for Ama + Mandagni!' },
+    { id:'yashtimadhu', name:'Yashtimadhu', latin:'Glycyrrhiza glabra', family:'Fabaceae', rasa:'Madhura', guna:'Guru, Snigdha', virya:'Sheeta', vipaka:'Madhura', dosha:'Vata-Pittahara', karma:'Kanthya, Varnya, Chakshushya', part:'Moola (Root)', hook:'Pure Madhura–Sheeta–Madhura trio! Soothing voice (Kanthya) & gastric mucosa (Amlapitta).' },
+    { id:'shatavari', name:'Shatavari', latin:'Asparagus racemosus', family:'Asparagaceae / Liliaceae', rasa:'Madhura, Tikta', guna:'Guru, Snigdha', virya:'Sheeta', vipaka:'Madhura', dosha:'Vata-Pittahara', karma:'Stanyajanana, Balya, Rasayana', part:'Moola (Tuber)', hook:'"She who possesses a hundred husbands" — classic Artava/Pitta-Vata nourishing tonic.' },
+    { id:'punarnava', name:'Punarnava', latin:'Boerhavia diffusa', family:'Nyctaginaceae', rasa:'Madhura, Tikta, Kashaya', guna:'Laghu, Ruksha', virya:'Ushna', vipaka:'Madhura', dosha:'Tridoshahara', karma:'Shothahara, Mutrala, Rasayana', part:'Moola / Panchanga', hook:'"Renews the body anew" — premier diuretic/anti-edema herb in Mutravaha disorders!' }
+  ];
+
+  const DRAVYA_CASES = [
+    { prompt:'Patient with chronic burning acidity (Amlapitta), dry hoarse voice, and irritated Pitta-Vata mucosa. Needs Madhura-Sheeta-Madhura soothing action!', tags:['Rasa: Madhura','Virya: Sheeta','Karma: Kanthya'], answer:'yashtimadhu', why:'Yashtimadhu (Glycyrrhiza glabra) is Madhura-Sheeta-Madhura — cools Pitta & repairs gastric/throat mucosa.' },
+    { prompt:'Elderly patient with Vata-Kapha stiff swollen joints, high lipids, and stubborn Ama accumulation. Needs scraping (Lekhana) gum resin!', tags:['Virya: Ushna','Vipaka: Katu','Part: Niryasa'], answer:'guggulu', why:'Guggulu (Commiphora mukul) is the premier Lekhana & Sandhaniya resin (Burseraceae).' },
+    { prompt:'Student with exam anxiety, poor recall, burning eyes & Pitta flare. Needs Medhya Rasayana with Sheeta virya.', tags:['Rasa: Tikta','Virya: Sheeta','Karma: Medhya'], answer:'brahmi', why:'Brahmi (Bacopa monnieri) sharpens Dhi-Dhriti-Smriti without aggravating Pitta.' },
+    { prompt:'Bleeding cough (Raktapitta) + wheezing bronchospasm. Needs Kapha-Pitta shamaka leaf containing vasicine!', tags:['Virya: Sheeta','Karma: Raktapittahara','Part: Patra'], answer:'vasa', why:'Vasa (Justicia adhatoda) is the classic dual Kasahara + Raktapittahara hero.' },
+    { prompt:'Chronic post-viral fever (Jeerna Jwara) + low immunity. Needs a Tikta-Kashaya stem that is surprisingly Ushna Virya & Madhura Vipaka!', tags:['Tridoshahara','Family: Menispermaceae','Part: Kanda'], answer:'guduchi', why:'Guduchi (Tinospora cordifolia, "Amrita") balances all 3 doshas & conquers Jwara.' },
+    { prompt:'Cardiovascular weakness, palpitations & chest strain. Needs Kashaya-bark Hridya tonic from Combretaceae!', tags:['Rasa: Kashaya','Virya: Sheeta','Karma: Hridya'], answer:'arjuna', why:'Arjuna (Terminalia arjuna) bark is the flagship Hridya dravya in Ayurveda.' },
+    { prompt:'Pitting pedal edema (Shotha), sluggish urine output & water retention. Needs classic Mutrala Shothahara herb!', tags:['Virya: Ushna','Karma: Mutrala','Family: Nyctaginaceae'], answer:'punarnava', why:'Punarnava (Boerhavia diffusa) drives diuresis and relieves Shotha.' },
+    { prompt:'Chronic cough + Agnimandya where examiner specifically hints: "Katu Rasa, yet Anushna-Sheeta Virya & Madhura Vipaka!"', tags:['TRAP: Anushna-Sheeta','Vipaka: Madhura','Family: Piperaceae'], answer:'pippali', why:'Pippali (Piper longum) breaks the usual Katu=Ushna rule — top NCISM exam favorite!' },
+    { prompt:'Rejuvenation tonic for premature graying, hyperacidity, and Pitta-dominant Rasayana — sour fruit that is SHEETA Virya!', tags:['Pancharasa (Alavana)','Virya: Sheeta','Part: Phala'], answer:'amalaki', why:'Amalaki (Phyllanthus emblica) defies the Amla=Ushna expectation with Sheeta Virya.' },
+    { prompt:'Early-morning rheumatoid stiffness + Mandagni + heavy Ama coating on tongue. Needs Vishwabheshaja rhizome!', tags:['Rasa: Katu','Virya: Ushna','Karma: Amavatahara'], answer:'shunthi', why:'Shunthi (Zingiber officinale) ignites Agni & digests Ama without depleting Vata.' }
+  ];
+
+  const SHLOKAS = [
+    {
+      id:'swastha', ref:'Sushruta Samhita · Sutra 15/41', tag:'1st Prof · Iconic #1',
+      deva:'समदोषः समाग्निश्च समधातुमलक्रियः । प्रसन्नात्मेन्द्रियमनाः स्वस्थ इत्यभिधीयते ॥',
+      padas:['samadoṣaḥ samāgniśca','samadhātumalakriyaḥ','prasannātmendriyamanāḥ','svastha ityabhidhīyate'],
+      blanks:['samadoshah','samagnishcha','prasannatmendriyamanah','svastha'],
+      meaning:'One whose Doshas are balanced, Agni is balanced, Dhatus, Malas and their functions are balanced, and whose soul, senses, and mind are cheerful/serene — is called Swastha (truly healthy).',
+      words:[['Samadoṣaḥ','Balanced Vata, Pitta, Kapha'],['Samāgniḥ','Balanced digestive & metabolic fire'],['Samadhātumalakriyaḥ','Harmonious tissues & waste elimination'],['Prasannātmendriyamanāḥ','Joyful soul, senses & mind'],['Svastha','Established in one’s true self (healthy)']],
+      hook:'Mnemonic: "3 SAMAs + 1 PRASANNA = SWASTHA" — Quote this in ANY Health/WHO comparison 10-mark question for instant +2 marks!'
+    },
+    {
+      id:'roga', ref:'Ashtanga Hridaya · Sutra 1/20', tag:'1st Prof · Must-Quote',
+      deva:'रोगस्तु दोषवैषम्यं दोषसाम्यमरोगता ॥',
+      padas:['rogastu','doṣavaiṣamyaṁ','doṣasāmyam','arogatā'],
+      blanks:['rogastu','doshavaishamyam','doshasamyam','arogata'],
+      meaning:'Disease (Roga) is indeed the disequilibrium of Doshas; equilibrium of Doshas is health (Arogata).',
+      words:[['Rogaḥ tu','Disease, indeed'],['Doṣavaiṣamyam','Imbalance/disharmony of Doshas'],['Doṣasāmyam','Equilibrium of Doshas'],['Arogatā','State of health / absence of disease']],
+      hook:'Shortest high-value shloka in all of BAMS! Pairs seamlessly inside Roga Nidana & Kriya Sharir intros.'
+    },
+    {
+      id:'tridosha', ref:'Ashtanga Hridaya · Sutra 1/6', tag:'1st Prof · Foundation',
+      deva:'वायुः पित्तं कफश्चेति त्रयो दोषाः समासतः । विकृताविकृता देहं घ्नन्ति ते वर्तयन्ति च ॥',
+      padas:['vāyuḥ pittaṁ kaphaśceti','trayo doṣāḥ samāsataḥ','vikṛtāvikṛtā dehaṁ','ghnanti te vartayanti ca'],
+      blanks:['trayo','doshah','ghnanti','vartayanti'],
+      meaning:'Vayu, Pitta, and Kapha are the three Doshas in brief; when vitiated they destroy the body, and when balanced they sustain it.',
+      words:[['Samāsataḥ','In brief / concisely'],['Vikṛtā','Vitiated / imbalanced'],['Avikṛtā','Natural / balanced'],['Ghnanti','Destroy / cause disease'],['Vartayanti','Maintain / sustain life']],
+      hook:'Contrast pair: Vikrita → Ghnanti (destroy); Avikrita → Vartayanti (sustain).'
+    },
+    {
+      id:'vata_guna', ref:'Ashtanga Hridaya · Sutra 1/11', tag:'1st Prof · Viva Classic',
+      deva:'तत्र रूक्षो लघुः शीतः खरः सूक्ष्मश्चलोऽनिलः ॥',
+      padas:['tatra rūkṣo','laghuḥ śītaḥ','kharaḥ sūkṣmaḥ','calo’nilaḥ'],
+      blanks:['ruksho','laghuh','shitah','sukshmah'],
+      meaning:'Among them, Vata (Anila) is dry, light, cold, rough, subtle, and mobile.',
+      words:[['Rūkṣaḥ','Dry (depleting moisture)'],['Laghuḥ','Light (low density)'],['Śītaḥ','Cold'],['Kharaḥ','Rough'],['Sūkṣmaḥ','Subtle / penetrating'],['Calaḥ','Mobile / ever-moving']],
+      hook:'Acronym: R-L-S-K-S-C → "Really Light Sand Keeps Shifting Constantly" = wind/Vata!'
+    },
+    {
+      id:'pitta_guna', ref:'Ashtanga Hridaya · Sutra 1/12', tag:'1st Prof · Viva Classic',
+      deva:'पित्तं सस्नेहतीक्ष्णोष्णं लघु विस्रं सरं द्रवम् ॥',
+      padas:['pittaṁ sasneha','tīkṣṇoṣṇaṁ','laghu visraṁ','saraṁ dravam'],
+      blanks:['tikshnoshnam','laghu','visram','dravam'],
+      meaning:'Pitta is slightly oily (sasneha), sharp, hot, light, fleshy-smelling (visra), flowing/laxative (sara), and liquid.',
+      words:[['Sasneha','Slightly unctuous / oily'],['Tīkṣṇa','Sharp / penetrating'],['Uṣṇa','Hot'],['Visram','Raw/fleshy odor'],['Saram','Spreading / mobile liquid'],['Dravam','Liquid / fluid']],
+      hook:'Trap alert: Pitta is SASNEHA (slightly oily), NOT Ruksha! Compare to Kapha = Snigdha.'
+    },
+    {
+      id:'kapha_guna', ref:'Ashtanga Hridaya · Sutra 1/13', tag:'1st Prof · Viva Classic',
+      deva:'स्निग्धः शीतो गुरुर्मन्दः श्लक्ष्णो मृत्स्नः स्थिरः कफः ॥',
+      padas:['snigdhaḥ śīto','gururmandaḥ','ślakṣṇo mṛtsnaḥ','sthiraḥ kaphaḥ'],
+      blanks:['snigdhah','shito','gururmandah','sthirah'],
+      meaning:'Kapha is unctuous, cold, heavy, slow/dull, smooth, slimy/sticky (mritsna), and stable.',
+      words:[['Snigdhaḥ','Unctuous / oily'],['Guruḥ','Heavy'],['Mandaḥ','Slow / sluggish'],['Ślakṣṇaḥ','Smooth'],['Mṛtsnaḥ','Slimy / cohesive (like wet clay)'],['Sthiraḥ','Stable / steady']],
+      hook:'Think wet cool clay — heavy, slow, sticky, steady. Opposite of almost every Vata guna!'
+    },
+    {
+      id:'ayu_def', ref:'Charaka Samhita · Sutra 1/41', tag:'1st Prof · Padartha/Samhita',
+      deva:'हिताहितं सुखं दुःखमायुस्तस्य हिताहितम् । मानं च तच्च यत्रोक्तमायुर्वेदः स उच्यते ॥',
+      padas:['hitāhitaṁ sukhaṁ duḥkham','āyustasya hitāhitam','mānaṁ ca tacca yatroktam','āyurvedaḥ sa ucyate'],
+      blanks:['hitahitam','sukham','manam','ayurvedah'],
+      meaning:'That science where beneficial & harmful life, happy & miserable life, what is wholesome/unwholesome for life, and the span/measure of life are described — is called Ayurveda.',
+      words:[['Hitam / Ahitam','Wholesome (social) / Unwholesome life'],['Sukham / Duḥkham','Happy (healthy) / Miserable (diseased) life'],['Mānam','Measure / duration of life'],['Yatroktam','Wherein it is taught']],
+      hook:'4 types of Ayu in one verse: Hita, Ahita, Sukha, Duhkha — instant opening line for Padartha paper!'
+    },
+    {
+      id:'ayu_syn', ref:'Charaka Samhita · Sutra 1/42', tag:'1st Prof · Padartha/Samhita',
+      deva:'शरीरेन्द्रियसत्त्वात्मसंयोगो धारि जीवितम् । नित्यगश्चानुबन्धश्च पर्यायैरायुरुच्यते ॥',
+      padas:['śarīrendriyasattvātma','saṁyogo dhāri jīvitam','nityagaścānubandhaśca','paryāyairāyurucyate'],
+      blanks:['sharirendriya','samyogo','dhari','nityagashchanubandhashcha'],
+      meaning:'The conjunction of body (Sharira), senses (Indriya), mind (Sattva), and soul (Atma) is Ayu; its synonyms are Dhari, Jivita, Nityaga, and Anubandha.',
+      words:[['Dhāri','Sustainer preventing body decay'],['Jīvitam','Vitalizer maintaining life force'],['Nityagaḥ','Continuous mover (time flows)'],['Anubandhaḥ','Continuous link across births']],
+      hook:'4 synonyms of Ayu: "D-J-N-A" (Dhari, Jivita, Nityaga, Anubandha) — examiner favorite 2-marker!'
+    }
+  ];
+
+  const CLINICAL_CASES = [
+    {
+      id:'amlapitta', name:'Amlapitta (Hyperacidity)', diff:'2nd Prof · Roga Nidana', hp:100,
+      doshas:{ v:22, p:60, k:18 },
+      symptoms:'Burning retrosternal chest pain (Hrit-Kanthadaha), sour belching (Amla-udgara), nausea after spicy food, irritability, and yellowish tongue coating.',
+      exam:'Pulse rapid & bounding (Pitta); stools slightly loose; aggravated by Ushna-Vidahi diet.',
+      steps:[
+        { q:'Identify Primary Dosha & Srotas:', opts:['Pitta · Annavaha Srotas','Vata · Asthivaha Srotas','Kapha · Medovaha Srotas','Vata · Majjavaha Srotas'], ans:0, dmg:35, explain:'Drava + Amla + Tikshna guna of Pitta vitiates Annavaha Srotas.' },
+        { q:'Pick Agni State & Shat-Kriyakala Stage:', opts:['Mandagni · Bheda','Tikshnagni / Vidagdha · Vyakta','Vishamagni · Sanchaya','Samagni · Prasara'], ans:1, dmg:35, explain:'Cardinal symptoms (Daha, Amla-udgara) clearly manifested → Vyakta stage.' },
+        { q:'Choose Chikitsa Sutra & Key Herb:', opts:['Brimhana · Ashwagandha','Langhana/Rukshana · Guggulu','Shodhana (Virechana) & Shamana · Amalaki / Yashtimadhu','Snehana + Swedana · Shunthi'], ans:2, dmg:30, explain:'Amalaki + Yashtimadhu (Sheeta, Madhura) pacify sour burning Pitta; Virechana clears excess Pitta.' }
+      ],
+      summary:'Amlapitta = Vidagdha Pitta in Annavaha Srotas (Vyakta). Classic single herbs: Amalaki, Yashtimadhu, Shatavari. Classical yoga: Avipattikara Churna / Kamdudha Rasa.'
+    },
+    {
+      id:'tamaka', name:'Tamaka Shwasa (Asthma-like)', diff:'3rd Prof · Kayachikitsa', hp:100,
+      doshas:{ v:42, p:14, k:44 },
+      symptoms:'Episodic nighttime wheezing, severe chest tightness, relief when sitting upright (Asino labhate saukhyam), thick white sticky sputum, provoked by cold wind.',
+      exam:'Kapha obstructs Prana Vayu movement; feels better on warm drinks & upright posture.',
+      steps:[
+        { q:'Identify Primary Doshas & Srotas:', opts:['Vata-Kapha · Pranavaha Srotas','Pitta-Rakta · Raktavaha Srotas','Kapha-Meda · Mutravaha Srotas','Pure Pitta · Purishavaha Srotas'], ans:0, dmg:35, explain:'Kapha obstructs the airway while Vata reverses upward (Pratiloma Gati) in Pranavaha Srotas!' },
+        { q:'Pick Agni State & Classic Kriyakala:', opts:['Tikshnagni · Sanchaya','Mandagni + Kapha block · Vyakta','Samagni · Prasara','Vishamagni · Bheda'], ans:1, dmg:35, explain:'Wheezing + Asino labhate saukhyam = unmistakable Vyakta presentation.' },
+        { q:'Choose Chikitsa Sutra & Key Dravya:', opts:['Cool milk & ice packs','Vata-Kaphahara Ushna-Anulomana · Vasa / Tulsi / Pippali','Heavy Guru-Snigdha diet','Pure Purgation with bitter ghee'], ans:1, dmg:30, explain:'Vasa (vasicine), Tulsi & Pippali clear Kapha mucus & restore normal downward Vayu flow.' }
+      ],
+      summary:'Tamaka Shwasa = Vata-Kapha in Pranavaha Srotas. Cardinal clue: "Asino labhate saukhyam" (relief sitting up). Avoid Sheeta/Kaphakara food at night.'
+    },
+    {
+      id:'amavata', name:'Amavata (Rheumatoid-like)', diff:'2nd/3rd Prof · Classic', hp:100,
+      doshas:{ v:48, p:16, k:36 },
+      symptoms:'Symmetrical morning stiffness in small hand joints, severe shifting pain (Vrishchikadamshavat), body heaviness, feverish lethargy, thick sticky coating on tongue.',
+      exam:'Worsens in cloudy/cold weather & after oily massage (Sneha aggravates Ama!).',
+      steps:[
+        { q:'Core Pathology & Srotas:', opts:['Mandagni → Ama + Vata · Rasavaha / Sandhi','Excess Ojas · Shukravaha','Pitta burns Rakta · Annavaha','Pure dry Vata · Majjavaha'], ans:0, dmg:35, explain:'Undigested Ama enters circulation via Vata and lodges in Shleshmasthanas (joints).' },
+        { q:'Identify Agni & Diagnostic Stage:', opts:['Tikshnagni · Sanchaya','Mandagni · Sthanasamshraya → Vyakta','Samagni · Bheda','Vishamagni · Prasara'], ans:1, dmg:35, explain:'Classic Amavata stems from Mandagni producing Ama → lodges in joints.' },
+        { q:'Best First-Line Principle (Chakradatta!):', opts:['Immediate Abhyanga (oil massage)','Langhana, Swedana (Ruksha Valuka) & Deepana-Pachana · Shunthi / Guggulu','Cold water immersion','Heavy sweets & curd'], ans:1, dmg:30, explain:'Ruksha Swedana (dry sand bag!) + Shunthi digest Ama. Oil massage (Snehana) WORSENS Amavata!' }
+      ],
+      summary:'Key exam trap: NEVER do oil Abhyanga first in Amavata — start with Langhana + Ruksha Swedana + Deepana-Pachana (Shunthi, Eranda Sneha later, Simhanada Guggulu)!'
+    },
+    {
+      id:'sandhivata', name:'Sandhivata (Osteoarthritis)', diff:'2nd Prof · Compare vs Amavata', hp:100,
+      doshas:{ v:66, p:14, k:20 },
+      symptoms:'62-year-old with crepitus & crunching knee pain (Atapa/Prasarana-akunchana vedana), no fever, no sticky tongue coating, relieved by warm oil massage.',
+      exam:'Dry joints (Shleshaka Kapha depleted); NO Ama present; Vata Vriddhi clearly dominates.',
+      steps:[
+        { q:'Primary Dosha & Dhatu:', opts:['Pitta · Rakta','Kapha · Meda','Vata · Asthi-Majja (Sandhi)','Pitta · Mamsa'], ans:2, dmg:35, explain:'Shleshaka Kapha dries up → Vata degenerates Asthi-dhatu inside Sandhi.' },
+        { q:'Kriyakala Stage & Key Contrast:', opts:['Vyakta · Nirama Vata (unlike Sama Amavata!)','Sanchaya · Pure Ama','Prasara · Acute fever','Bheda · Bleeding ulcer'], ans:0, dmg:35, explain:'Classic viva contrast: Amavata = Sama (heavy, fever, worse with oil); Sandhivata = Nirama (relief with oil!).' },
+        { q:'Best Chikitsa & Single Herb:', opts:['Fasting only (Langhana)','Snehana, Nadisweda & Vatahara · Guggulu / Ashwagandha','Strong emesis (Vamana)','Cold ice wraps'], ans:1, dmg:30, explain:'Because it is Nirama Vata, Sneha (oleation) + warmth + Ashwagandha/Guggulu nourish & lubricate!' }
+      ],
+      summary:'Sandhivata vs Amavata is a top 10-mark exam favorite! Sandhivata = Nirama Vata, responds wonderfully to Snehana, Swedana, Basti, Ashwagandha & Guggulu.'
+    },
+    {
+      id:'prameha', name:'Kaphaja Prameha (Early Metabolic)', diff:'2nd/3rd Prof · Nidana', hp:100,
+      doshas:{ v:18, p:24, k:58 },
+      symptoms:'Turbid excessive urination (Prabhuta Avila Mutrata), sweet-craving, daytime sleepiness, central heaviness, sedentary desk lifestyle & excessive curd/sweets.',
+      exam:'Bahu Drava Shleshma + Bahu Abaddha Medas; clear Kapha-Meda vitiation.',
+      steps:[
+        { q:'Primary Dosha & Srotas:', opts:['Kapha-Meda · Mutravaha & Medovaha Srotas','Vata · Asthivaha','Pitta · Raktavaha','Pure Vata · Pranavaha'], ans:0, dmg:35, explain:'Prameha triad: Kapha + Medas + Mutra ("Prabhuta Avila Mutrata").' },
+        { q:'Pick Agni & Stage:', opts:['Tikshnagni · Bheda','Mandagni · Sthanasamshraya/Vyakta','Samagni · Sanchaya','Excessive thirst · Bheda only'], ans:1, dmg:35, explain:'Abundant Kapha + sluggish Dhatvagni leave Medas/Kleda unassimilated.' },
+        { q:'Pick Chikitsa Sutra (Sthula Pramehi!):', opts:['Sweet nourishing milk tonic','Apatarpana / Lekhana + Vyayama · Amalaki / Haridra / Guduchi','Daytime sleep (Divaswapna)','Pure heavy ghee'], ans:1, dmg:30, explain:'Classic divide: Sthula (obese) Pramehi → Apatarpana/Shodhana; Krisha (lean) → Santarpana!' }
+      ],
+      summary:'Cardinal Prameha sign: "Prabhuta Avila Mutrata" (excessive turbid urine). Remember Nisha-Amalaki (Haridra + Amalaki) + Vyayama for Sthula Prameha!'
+    },
+    {
+      id:'pandu', name:'Pandu Roga (Anaemia-like)', diff:'2nd Prof · Kayachikitsa', hp:100,
+      doshas:{ v:24, p:56, k:20 },
+      symptoms:'Pale yellowish-white skin/sclera, exertional dyspnea, fatigue, palpitations, loss of luster (Varna-haya), pica cravings, burning palms.',
+      exam:'Ojas/Rakta depleted; Pitta vitiates Twak-Mamsa and Rasa-Rakta.',
+      steps:[
+        { q:'Predominant Dosha & Dhatu:', opts:['Pitta-predominant Tridosha · Rasa & Rakta','Pure Kapha · Asthi','Pure Vata · Shukra','Kapha · Meda'], ans:0, dmg:35, explain:'Sadhaka/Pachaka Pitta imbalance depletes Rakta-Rasa-Ojas → paleness (Panduta).' },
+        { q:'Pick Key Clinical Stage:', opts:['Sanchaya','Vyakta (Raktalpata & Varna-haya visible)','Prasara only','Bheda perforation'], ans:1, dmg:35, explain:'Paleness of sclera/nail beds + fatigue = classic Vyakta Pandu.' },
+        { q:'Choose Key Chikitsa & Herb:', opts:['Heavy dry fasting','Mridu Virechana + Raktavardhaka · Punarnava / Amalaki (Lauha)','Ice-cold drinks','Bloodletting (Raktamokshana)'], ans:1, dmg:30, explain:'Amalaki (Vitamin C boosts iron!) + Punarnava (Punarnava Mandura!) rebuild Rakta.' }
+      ],
+      summary:'Pandu = Pitta-predominant (Rasa-Raktalpata). Key classic combo: Punarnava + Mandura + Amalaki (science bonus: Amalaki’s vit-C doubles non-heme iron absorption!).'
+    }
+  ];
+
+  const SURVIVAL_TIPS = [
+    { title:'1. Overcoming Sanskrit Shock', tag:'1st Prof #1 Pain', color:'#d4a344',
+      problem:'Coming from English-medium NEET/PCB makes Padartha, Samhita & Ashtanga feel like a foreign wall.',
+      fix:'Never translate blindly word-for-word. Learn the 30 root prefixes (Pra-, Vi-, Sam-, Upa-, Ati-) + chant padas aloud in rhythm. Use Shloka Flow daily for 10 mins — diacritics are optional here so muscle memory builds stress-free.' },
+    { title:'2. Dual-Syllabus Overload', tag:'Ayurveda + Modern', color:'#2ca58d',
+      problem:'Trying to study Rachana Sharir AND BD Chaurasia separately doubles your workload and burns you out.',
+      fix:'Always link them on ONE card! Example: Mitochondria = cellular Agni; LV = Vyana Vayu pump; Pterion = Shankha Marma. Our 3D Type Lab trains BOTH names together via Bilingual Swap.' },
+    { title:'3. Shloka Blank-Out in Exams', tag:'Memory Trap', color:'#e06a3b',
+      problem:'You recognize verses reading the book, then freeze on blank exam paper after writing the first word.',
+      fix:'Passive reading ≠ recall. Cloze-type the 4 anchor words of each verse (e.g., Samadoshah · Samagnishcha · Prasanna · Swastha) AND recite aloud using our Rhythm Chant.' },
+    { title:'4. Practical Diagram & Labeling Speed', tag:'OSPE / Practicals', color:'#58b2dc',
+      problem:'Losing easy practical marks by spelling Latin/anatomical terms wrong or forgetting landmarks.',
+      fix:'Play 3D Type-Lock Blitz until you hit 30+ WPM with 95% accuracy on every organ. Auto-locking on exact spelling burns correct spellings directly into your motor cortex.' },
+    { title:'5. Dravyaguna Mix-Ups', tag:'2nd Prof #1 Pain', color:'#c4839e',
+      problem:'Mixing up Virya vs Vipaka vs Family across 80+ herbs (e.g., assuming Katu = Ushna for Pippali!).',
+      fix:'Study the EXCEPTIONS first! Remember: Amalaki (Amla yet Sheeta!), Pippali (Katu yet Anushna-Sheeta + Madhura!), Guduchi (Tikta yet Ushna!). Our Alchemy Lab highlights every trap.' },
+    { title:'6. Viva-Voce Freeze', tag:'Examiner Trick', color:'#d9534f',
+      problem:'Examiners fire sudden differential questions like "Amavata vs Sandhivata?" or "Trimarma?"',
+      fix:'Use 25/5 Pomodoro sprints + Clinical Boss battles. Answer every viva in 3 crisp beats: (1) Classic Shloka/Type, (2) Cardinal symptom/differentiator, (3) 1 Single Herb + Modern correlate.' }
+  ];
+
+  const BLUEPRINTS = [
+    {
+      id:'vata_10', label:'Vata Dosha (10-Mark · Kriya Sharir)',
+      blocks:[
+        { marks:'2M', title:'Shloka & Nirukti', body:'Quote "Vagati-gandhanayoh" + AH Sutra 1/11 (Ruksho Laghuh Shitah Kharah Sukshmah Calo’nilah).' },
+        { marks:'2M', title:'Sthana & Normal Karma', body:'Pakvashaya (prime), Kati, Sakthi, Shrotra, Asthi. Utsaha, Uchvasa, Nishvasa, Chesta.' },
+        { marks:'2M', title:'5 Subtypes Table', body:'Prana, Udana, Samana, Vyana, Apana — 1 line each: site + main function.' },
+        { marks:'2M', title:'Modern Correlation', body:'Autonomic & somatic nervous system signaling, peristalsis, respiratory & cardiac rhythms.' },
+        { marks:'2M', title:'Applied / Chikitsa', body:'Vriddhi vs Kshaya lakshana + Basti as Ardhachikitsa (supreme therapy for Vata).' }
+      ],
+      diagram:'Sketch a neat silhouette labeling the 5 Vata axes (Head→Prana, Chest/Throat→Udana, Umbilicus→Samana, Whole body/Heart→Vyana, Pelvis→Apana).'
+    },
+    {
+      id:'swastha_10', label:'Definition of Swastha & Ayurveda (10-Mark)',
+      blocks:[
+        { marks:'2M', title:'Core Shloka', body:'Sushruta Sutra 15/41 ("Samadoshah samagnishcha...") + Charaka Sutra 1/41 (Hitahitam...).' },
+        { marks:'2M', title:'Padartha Meaning', body:'Break down Sama Dosha, Sama Agni, Sama Dhatu, Sama Mala + Prasanna Atma/Indriya/Manas.' },
+        { marks:'2M', title:'WHO Comparison', body:'WHO adds physical-mental-social well-being; Sushruta ALSO includes spiritual (Atma) & sensory harmony!' },
+        { marks:'2M', title:'4 Types of Ayu', body:'Hita, Ahita, Sukha, Duhkha + Synonyms: Dhari, Jivita, Nityaga, Anubandha (Ch. Su. 1/42).' },
+        { marks:'2M', title:'Applied Relevance', body:'Role of Dinacharya, Ritucharya & Sadvritta in preserving preventive Swastha state.' }
+      ],
+      diagram:'Draw a crisp Venn/triangle connecting Sharira, Indriya, Manas, and Atma with Swastha glowing at the center.'
+    },
+    {
+      id:'hridaya_10', label:'Hridaya Rachana Sharir (10-Mark)',
+      blocks:[
+        { marks:'2M', title:'Nirukti & Shloka', body:'"Hri-Da-Ya" (Harati-Dadati-Yati) — receives, supplies & circulates Rasa-Rakta continuously.' },
+        { marks:'2M', title:'Location & Surface', body:'Middle mediastinum (Uras); 2/3 left of midline; apex = LV at left 5th ICS (9 cm).' },
+        { marks:'2M', title:'Chambers & Valves', body:'RA, RV, LA, LV · Tricuspid, Mitral, Pulmonary, Aortic · SA/AV conduction overview.' },
+        { marks:'2M', title:'Blood Supply & Nerves', body:'RCA & LCA (coronaries fill in DIASTOLE!), coronary sinus, vagal + sympathetic plexus.' },
+        { marks:'2M', title:'Clinical / Marma', body:'One of the Trimarmas (Sira Marma, 4 angula, Sadya Pranahara); angina/MI correlate.' }
+      ],
+      diagram:'Sketch the 4-chamber coronal heart showing SVC, IVC, Aorta arch (BCS), Pulmonary Trunk, and coronary groove.'
+    },
+    {
+      id:'marma_10', label:'Marma Vigyan Overview (10-Mark)',
+      blocks:[
+        { marks:'2M', title:'Definition & Number', body:'Sushruta: confluence of Mamsa, Sira, Snayu, Asthi, Sandhi where Prana dwells — 107 total.' },
+        { marks:'2M', title:'Rachana Classification', body:'Mamsa (11), Sira (41), Snayu (27), Asthi (8), Sandhi (20) = 107 total (check sum!).' },
+        { marks:'2M', title:'Parinama (Prognosis)', body:'Sadya Pranahara (19), Kalantara (33), Vishalyaghna (3), Vaikalyakara (44), Rujakara (8).' },
+        { marks:'2M', title:'Shadanga Breakdown', body:'4 limbs (11×4 = 44) + Trunk/Koshtha (3+9+14 = 26) + Urdhvajatru (37) = 107!' },
+        { marks:'2M', title:'Applied Surgery/First Aid', body:'Sthapani/Utkshepa extraction warning, Trimarma protection, Shankha → pterion EDH.' }
+      ],
+      diagram:'Draw a simple stick-silhouette pinning Adhipati, Sthapani, Shankha, Hridaya, Nabhi, Basti, Kshipra, Talahridaya, Janu.'
+    },
+    {
+      id:'rasapanchaka_10', label:'Dravyaguna Rasa-Panchaka (10-Mark)',
+      blocks:[
+        { marks:'2M', title:'Introduction & Order', body:'Dravya → Rasa → Guna → Virya → Vipaka → Prabhava (strength hierarchy when conflicting!).' },
+        { marks:'2M', title:'Rasa (6 Tastes)', body:'Mahabhuta combos + Dosha effects (M-A-L calm Vata; M-T-K calm Pitta; K-T-K calm Kapha).' },
+        { marks:'2M', title:'Virya & Vipaka', body:'Ushna vs Sheeta potency; Madhura/Amla/Katu post-digestive effects + classic exceptions (Amalaki, Pippali!).' },
+        { marks:'2M', title:'Prabhava (Specific Action)', body:'Inexplicable specific potency (e.g., Danti = purgative, Chitraka vs identical-guna herbs).' },
+        { marks:'2M', title:'Applied Formulation', body:'Illustrate using 1 full herb example (e.g., Ashwagandha or Guduchi complete monograph).' }
+      ],
+      diagram:'Draw a clean horizontal strength bar: Rasa < Guna < Virya < Vipaka < Prabhava.'
+    }
+  ];
+
+  const BADGES = [
+    { id:'first_lock', name:'First Synapse', desc:'Lock 1st 3D term', check:s => s.lockedTotal >= 1 },
+    { id:'cell_ace', name:'Kosha Master', desc:'Lock 8+ parts in 3D', check:s => s.lockedTotal >= 8 },
+    { id:'speed_35', name:'Vayu Typist', desc:'Hit 30+ WPM', check:s => s.bestWpm >= 30 },
+    { id:'combo_5', name:'Agni Combo', desc:'Reach x5 combo', check:s => s.maxCombo >= 5 },
+    { id:'herbalist', name:'Rasa Alchemist', desc:'Solve 3 Dravya orders', check:s => s.dravyaSolved >= 3 },
+    { id:'shloka_sage', name:'Samhita Chanter', desc:'Complete 2 Shlokas', check:s => s.shlokasDone >= 2 },
+    { id:'boss_slayer', name:'Vyadhi Slayer', desc:'Defeat 2 Boss cases', check:s => s.casesWon >= 2 },
+    { id:'vaidya_rank', name:'Charaka Fellow', desc:'Reach 500+ XP', check:s => s.xp >= 500 }
+  ];
+
+  const RANKS = [
+    { xp:0, title:'Shishya', lv:1 },
+    { xp:120, title:'Vidyarthi', lv:2 },
+    { xp:280, title:'Abhyasi', lv:3 },
+    { xp:500, title:'Chikitsaka', lv:4 },
+    { xp:850, title:'Vaidya', lv:5 },
+    { xp:1300, title:'Charaka Scholar', lv:6 },
+    { xp:2000, title:'Dhanvantari Fellow', lv:7 }
+  ];
+
+  /* =========================================================
+     2. STATE, STORAGE & SOUND SYNTH (WEB AUDIO API)
+  ========================================================= */
+  const STORAGE_KEY = 'vaidyaquest_bams_state_v1';
+
+  const defaultState = () => ({
+    xp: 0,
+    streak: 0,
+    maxCombo: 1,
+    bestWpm: 0,
+    lockedTotal: 0,
+    dravyaSolved: 0,
+    shlokasDone: 0,
+    casesWon: 0,
+    sound: true,
+    mastery: {
+      'Rachana Sharir': { ok: 0, miss: 0 },
+      'Kriya Sharir': { ok: 0, miss: 0 },
+      'Dravyaguna': { ok: 0, miss: 0 },
+      'Samhita': { ok: 0, miss: 0 },
+      'Clinical': { ok: 0, miss: 0 },
+      'Marma Vigyan': { ok: 0, miss: 0 }
+    },
+    srs: {}, // id -> { id, cat, q, sub, a, detail, hook, interval, ease, reps, due }
+    lastStudyDate: ''
+  });
+
+  let state = loadState();
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return defaultState();
+      const parsed = JSON.parse(raw);
+      return { ...defaultState(), ...parsed, mastery: { ...defaultState().mastery, ...(parsed.mastery || {}) } };
+    } catch { return defaultState(); }
+  }
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch {}
+    updateHUD();
+  }
+
+  // Seed initial starter SRS deck if empty so Memory Queue is immediately rewarding
+  function seedStarterSRS() {
+    if (Object.keys(state.srs).length > 0) return;
+    const starter = [
+      { id:'cell:mitochondria', cat:'Kriya Sharir', q:'Mitochondria — Ayurvedic correlate & DNA trap?', sub:'3D Cell Physiology', a:'Cellular Agni (Dhatvagni) · Has circular mtDNA (70S)', detail:'Generates ATP via oxidative phosphorylation across folded cristae.', hook:'Double membrane powerhouse; maternally inherited mtDNA!' },
+      { id:'dravya:pippali', cat:'Dravyaguna', q:'Pippali (Piper longum) — Classic Virya/Vipaka trap?', sub:'2nd Prof Exam Favorite', a:'Anushna-Sheeta Virya · Madhura Vipaka', detail:'Despite pungent Katu Rasa, it does NOT have Ushna Virya + Katu Vipaka!', hook:'Family: Piperaceae · Vardhamana Pippali Rasayana.' },
+      { id:'marma:basti', cat:'Marma Vigyan', q:'Basti Marma — Structure type & Prognosis?', sub:'Trimarma High-Yield', a:'Snayu Marma · Sadya Pranahara (4 angula)', detail:'Located in suprapubic urinary bladder region.', hook:'Trap: Hridaya & Nabhi are SIRA Marmas, Basti is SNAYU Marma!' },
+      { id:'shloka:swastha', cat:'Samhita', q:'Complete Sushruta Sutra 15/41: "Samadoshah samagnishcha..."', sub:'1st Prof Must-Quote', a:'samadhātumalakriyaḥ | prasannātmendriyamanāḥ svastha ityabhidhīyate ||', detail:'Balanced doshas, agni, tissues/wastes + serene soul, senses & mind.', hook:'3 Samas + 1 Prasanna = Swastha.' },
+      { id:'dravya:amalaki', cat:'Dravyaguna', q:'Amalaki — Why is it a Virya exception?', sub:'Rasa-Panchaka Trap', a:'Pancharasa (Alavana, Amla+) yet SHEETA Virya!', detail:'Madhura Vipaka · Phyllanthus emblica (Phyllanthaceae).', hook:'Sour usually means Ushna — Amalaki breaks the rule and calms Pitta!' },
+      { id:'heart:coronary', cat:'Rachana Sharir', q:'When do Coronary Arteries fill the most?', sub:'Heart Viva Trap', a:'During Ventricular DIASTOLE!', detail:'Relaxed myocardium drops extravascular compression so aortic sinuses feed coronaries.', hook:'Branch off ascending aorta right above aortic valve cusps.' }
+    ];
+    starter.forEach(c => {
+      state.srs[c.id] = { ...c, interval: 0, ease: 2.5, reps: 0, due: Date.now() - 1000 };
+    });
+    saveState();
+  }
+
+  function queueSRS(card, isMiss = false) {
+    const existing = state.srs[card.id];
+    if (!existing) {
+      state.srs[card.id] = {
+        ...card, interval: isMiss ? 0 : 1, ease: 2.5, reps: isMiss ? 0 : 1,
+        due: isMiss ? Date.now() - 1000 : Date.now() + 86400000
+      };
+    } else if (isMiss) {
+      existing.due = Date.now() - 1000;
+      existing.interval = 0;
+      existing.reps = 0;
+      existing.ease = Math.max(1.3, existing.ease - 0.15);
+    }
+    saveState();
+  }
+
+  function markMastery(subj, ok) {
+    if (!state.mastery[subj]) state.mastery[subj] = { ok: 0, miss: 0 };
+    if (ok) state.mastery[subj].ok++;
+    else state.mastery[subj].miss++;
+  }
+
+  function addXP(amount, reason = '') {
+    const today = new Date().toISOString().slice(0, 10);
+    if (state.lastStudyDate !== today) {
+      const y = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      state.streak = (state.lastStudyDate === y) ? state.streak + 1 : 1;
+      state.lastStudyDate = today;
+    }
+    const prevLv = getRank(state.xp).lv;
+    state.xp += amount;
+    const newLv = getRank(state.xp).lv;
+    if (reason) toast(`+${amount} XP · ${reason}`, 'success');
+    if (newLv > prevLv) {
+      playSound('fanfare');
+      toast(`Rank Up! You are now ${getRank(state.xp).title} (Lv ${newLv})`, 'gold');
+    }
+    saveState();
+  }
+
+  function getRank(xp) {
+    let r = RANKS[0];
+    for (const item of RANKS) if (xp >= item.xp) r = item;
+    return r;
+  }
+
+  function updateHUD() {
+    const r = getRank(state.xp);
+    const nextR = RANKS.find(x => x.lv === r.lv + 1);
+    const pct = nextR ? Math.min(100, Math.round(((state.xp - r.xp) / (nextR.xp - r.xp)) * 100)) : 100;
+    const elXp = document.getElementById('hud-xp');
+    if (elXp) elXp.textContent = state.xp;
+    const elSt = document.getElementById('hud-streak');
+    if (elSt) elSt.textContent = state.streak;
+    const elRs = document.getElementById('rank-subtitle');
+    if (elRs) elRs.textContent = `Rank: ${r.title} · Lv ${r.lv}`;
+    const elBar = document.getElementById('hud-xp-bar');
+    if (elBar) elBar.style.width = `${Math.max(4, pct)}%`;
+    const due = Object.values(state.srs).filter(c => c.due <= Date.now()).length;
+    const elDue = document.getElementById('nav-due-count');
+    if (elDue) elDue.textContent = due;
+  }
+
+  function toast(msg, kind = 'info') {
+    const box = document.getElementById('toast-box');
+    const div = document.createElement('div');
+    const border = kind === 'success' ? '#2ca58d' : kind === 'gold' ? '#d4a344' : kind === 'err' ? '#d9534f' : 'var(--border)';
+    div.className = 'px-3.5 py-2 rounded-xl text-xs font-semibold border backdrop-blur-md subtle-shadow anim-pop';
+    div.style.cssText = `background:var(--card); color:var(--foreground); border-color:${border};`;
+    div.textContent = msg;
+    box.appendChild(div);
+    setTimeout(() => { div.style.opacity = '0'; div.style.transition = 'opacity 0.3s'; setTimeout(() => div.remove(), 320); }, 2400);
+  }
+
+  // Web Audio Synth
+  let audioCtx = null;
+  function getCtx() {
+    if (!state.sound) return null;
+    if (!audioCtx && (window.AudioContext || window.webkitAudioContext)) {
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    }
+    if (audioCtx && audioCtx.state === 'suspended') audioCtx.resume().catch(() => {});
+    return audioCtx;
+  }
+  function tone(freq, dur = 0.08, type = 'sine', gain = 0.08, delay = 0) {
+    const ctx = getCtx();
+    if (!ctx) return;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = type;
+    osc.frequency.value = freq;
+    g.gain.setValueAtTime(0.0001, ctx.currentTime + delay);
+    g.gain.exponentialRampToValueAtTime(gain, ctx.currentTime + delay + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + delay + dur);
+    osc.connect(g); g.connect(ctx.destination);
+    osc.start(ctx.currentTime + delay);
+    osc.stop(ctx.currentTime + delay + dur + 0.02);
+  }
+  function playSound(kind) {
+    if (!state.sound) return;
+    if (kind === 'key') tone(520 + Math.random() * 80, 0.03, 'triangle', 0.035);
+    else if (kind === 'typo') tone(150, 0.11, 'sawtooth', 0.055);
+    else if (kind === 'lock') { tone(523.25, 0.13, 'triangle', 0.09, 0); tone(659.25, 0.15, 'triangle', 0.09, 0.06); tone(783.99, 0.22, 'sine', 0.09, 0.12); }
+    else if (kind === 'fanfare') { [392, 523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, 0.28, 'sine', 0.07, i * 0.075)); }
+    else if (kind === 'chant') { tone(261.63, 0.45, 'sine', 0.055, 0); tone(392, 0.35, 'triangle', 0.03, 0.04); }
+  }
+
+  function normText(s) {
+    return (s || '')
+      .replace(/[śṣŚṢ]/g, 'sh').replace(/[ḥḤ]/g, 'h').replace(/[ṁṃṀṂ]/g, 'm')
+      .replace(/[ṅñṇṄÑṆ]/g, 'n').replace(/[ṭḍṬḌ]/g, 't').replace(/[ṛṚ]/g, 'ri')
+      .replace(/[āĀ]/g, 'a').replace(/[īĪ]/g, 'i').replace(/[ūŪ]/g, 'u')
+      .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+      .replace(/['’`\-_]/g, '').toLowerCase().trim().replace(/\s+/g, ' ');
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+  }
+
+  /* =========================================================
+     3. TAB SWITCHING & POMODORO
+  ========================================================= */
+  let activeTab = 'lab3d';
+  document.querySelectorAll('.tab-btn').forEach(btn => {
+    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+  });
+  function switchTab(id) {
+    activeTab = id;
+    document.querySelectorAll('.tab-btn').forEach(b => b.setAttribute('aria-selected', b.dataset.tab === id ? 'true' : 'false'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('hidden', p.id !== `panel-${id}`));
+    if (id === 'lab3d') { resize3D(); renderPartStrip(); }
+    if (id === 'clinic') drawDoshaChart();
+    if (id === 'srs') renderSRS();
+    if (id === 'progress') renderProgress();
+    if (id === 'dravya') renderDravyaView();
+  }
+
+  // Pomodoro
+  let pomoSeconds = 25 * 60, pomoWork = true, pomoTimer = null;
+  function fmtTime(s) { return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`; }
+  function syncPomo() {
+    document.getElementById('hud-pomo').textContent = fmtTime(pomoSeconds);
+    document.getElementById('pomo-display').textContent = fmtTime(pomoSeconds);
+    document.getElementById('pomo-phase').textContent = pomoWork ? 'Focus Session' : 'Recovery Break';
+  }
+  document.getElementById('btn-pomo-toggle').addEventListener('click', () => document.getElementById('pomo-drawer').classList.toggle('hidden'));
+  document.getElementById('pomo-start').addEventListener('click', (e) => {
+    if (pomoTimer) { clearInterval(pomoTimer); pomoTimer = null; e.target.textContent = 'Start'; return; }
+    e.target.textContent = 'Pause';
+    pomoTimer = setInterval(() => {
+      pomoSeconds--;
+      if (pomoSeconds <= 0) {
+        clearInterval(pomoTimer); pomoTimer = null;
+        pomoWork = !pomoWork;
+        pomoSeconds = (pomoWork ? 25 : 5) * 60;
+        document.getElementById('pomo-start').textContent = 'Start';
+        playSound('fanfare');
+        toast(pomoWork ? 'Break over — ready for active recall!' : '25-min Sprint done! +20 XP bonus!', 'gold');
+        if (!pomoWork) addXP(20, 'Pomodoro sprint');
+      }
+      syncPomo();
+    }, 1000);
+  });
+  document.getElementById('pomo-reset').addEventListener('click', () => {
+    clearInterval(pomoTimer); pomoTimer = null;
+    pomoSeconds = (pomoWork ? 25 : 5) * 60;
+    document.getElementById('pomo-start').textContent = 'Start';
+    syncPomo();
+  });
+  document.getElementById('pomo-mode').addEventListener('click', () => {
+    clearInterval(pomoTimer); pomoTimer = null;
+    pomoWork = !pomoWork;
+    pomoSeconds = (pomoWork ? 25 : 5) * 60;
+    document.getElementById('pomo-start').textContent = 'Start';
+    syncPomo();
+  });
+
+  const svgSoundOn = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>';
+  const svgSoundOff = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="opacity:0.55;"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>';
+  document.getElementById('btn-sound-toggle').addEventListener('click', () => {
+    state.sound = !state.sound;
+    document.getElementById('btn-sound-toggle').innerHTML = state.sound ? svgSoundOn : svgSoundOff;
+    saveState();
+  });
+
+  /* =========================================================
+     4. CUSTOM ZERO-DEPENDENCY 3D ENGINE & TYPE-LOCK LAB
+  ========================================================= */
+  const canvas3d = document.getElementById('scene-3d');
+  const ctx3d = canvas3d.getContext('2d');
+  let cw = 640, ch = 400, dpr = 1;
+
+  let curModelId = 'cell';
+  let labMode = 'type';      // type | bilingual | explore
+  let labLang = 'modern';    // modern | sanskrit
+  let autoRotate = true;
+  let showLabels = false;
+  let explodeAmt = 0;
+
+  let rotY = 0.45, rotX = 0.28, targetRotY = 0.45, targetRotX = 0.28;
+  let zoom = 1.0, targetZoom = 1.0;
+  let dragging = false, lastPX = 0, lastPY = 0, dragDist = 0;
+  let projectedHits = [];
+  let burstParticles = [];
+  let ambientMotes = Array.from({ length: 28 }, (_, i) => ({
+    x: (Math.sin(i * 12.9) * 145), y: (Math.cos(i * 7.1) * 120), z: (Math.sin(i * 4.3) * 145),
+    r: 1.3 + (i % 3) * 0.7, speed: 0.4 + (i % 5) * 0.15
+  }));
+
+  // Game round state
+  let deck = [];
+  let deckIdx = 0;
+  let combo = 1;
+  let typedKeystrokes = 0, correctKeystrokes = 0;
+  let wordStartTime = 0;
+  let hintCount = 0;
+  let selectedPartId = null;
+
+  function currentModel() { return MODELS_3D[curModelId]; }
+  function currentTarget() {
+    if (labMode === 'explore' && selectedPartId) {
+      return currentModel().parts.find(p => p.id === selectedPartId) || currentModel().parts[0];
+    }
+    return deck[deckIdx] || currentModel().parts[0];
+  }
+  function expectedAnswer(part) {
+    if (!part) return '';
+    if (labMode === 'bilingual') {
+      return labLang === 'modern' ? part.sanskrit : part.name;
+    }
+    return labLang === 'modern' ? part.name : part.sanskrit;
+  }
+
+  function resize3D() {
+    const rect = canvas3d.parentElement.getBoundingClientRect();
+    cw = Math.max(260, rect.width);
+    ch = Math.max(260, rect.height);
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    canvas3d.width = Math.round(cw * dpr);
+    canvas3d.height = Math.round(ch * dpr);
+    ctx3d.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  window.addEventListener('resize', () => { resize3D(); if (activeTab === 'clinic') drawDoshaChart(); });
+
+  function project(x, y, z) {
+    // Rotate Y then X
+    const cosY = Math.cos(rotY), sinY = Math.sin(rotY);
+    const x1 = x * cosY + z * sinY;
+    const z1 = -x * sinY + z * cosY;
+    const cosX = Math.cos(rotX), sinX = Math.sin(rotX);
+    const y2 = y * cosX - z1 * sinX;
+    const z2 = y * sinX + z1 * cosX;
+    const dist = currentModel().cameraDist / zoom;
+    const fov = Math.min(cw, ch) * 1.24;
+    const scale = fov / Math.max(120, dist + z2);
+    return { x: cw / 2 + x1 * scale, y: ch / 2 + y2 * scale, z: z2, s: scale };
+  }
+
+  function hexToRgb(hex) {
+    const n = parseInt(hex.replace('#',''), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function shadeColor(hex, factor, alpha = 1) {
+    const [r, g, b] = hexToRgb(hex);
+    const rr = Math.min(255, Math.max(0, Math.round(r * factor)));
+    const gg = Math.min(255, Math.max(0, Math.round(g * factor)));
+    const bb = Math.min(255, Math.max(0, Math.round(b * factor)));
+    return `rgba(${rr},${gg},${bb},${alpha})`;
+  }
+
+  function spawnBurst(sx, sy, color) {
+    for (let i = 0; i < 20; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 1.6 + Math.random() * 4.5;
+      burstParticles.push({ x: sx, y: sy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 1, r: 2.2 + Math.random() * 3, color });
+    }
+  }
+
+  function drawShadedBall(cx, cy, r, hex, highlight, pulse, alpha = 0.95) {
+    if (r < 1) return;
+    if (highlight) {
+      const halo = ctx3d.createRadialGradient(cx, cy, r * 0.6, cx, cy, r * (1.55 + pulse * 0.25));
+      halo.addColorStop(0, shadeColor('#f7d06b', 1, 0.45 * (0.7 + pulse * 0.3)));
+      halo.addColorStop(1, 'rgba(247,208,107,0)');
+      ctx3d.beginPath(); ctx3d.arc(cx, cy, r * (1.55 + pulse * 0.25), 0, Math.PI * 2);
+      ctx3d.fillStyle = halo; ctx3d.fill();
+    }
+    const grad = ctx3d.createRadialGradient(cx - r * 0.32, cy - r * 0.34, r * 0.1, cx, cy, r * 1.05);
+    grad.addColorStop(0, shadeColor(hex, 1.55, alpha));
+    grad.addColorStop(0.45, shadeColor(hex, 1.08, alpha));
+    grad.addColorStop(0.88, shadeColor(hex, 0.52, alpha));
+    grad.addColorStop(1, shadeColor(hex, 0.35, alpha * 0.92));
+    ctx3d.beginPath(); ctx3d.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx3d.fillStyle = grad; ctx3d.fill();
+    if (highlight) {
+      ctx3d.lineWidth = 2.2;
+      ctx3d.strokeStyle = `rgba(255,226,138,${0.65 + pulse * 0.35})`;
+      ctx3d.stroke();
+    }
+    // Crisp specular dot
+    ctx3d.beginPath(); ctx3d.arc(cx - r * 0.3, cy - r * 0.34, Math.max(1.2, r * 0.18), 0, Math.PI * 2);
+    ctx3d.fillStyle = `rgba(255,255,255,${0.32 * alpha})`; ctx3d.fill();
+  }
+
+  function drawTube3D(pts, baseRadius, hex, highlight, pulse) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const a = project(...pts[i]);
+      const b = project(...pts[i + 1]);
+      const w = Math.max(3, baseRadius * 2 * ((a.s + b.s) / 2));
+      ctx3d.lineCap = 'round';
+      if (highlight) {
+        ctx3d.beginPath(); ctx3d.moveTo(a.x, a.y); ctx3d.lineTo(b.x, b.y);
+        ctx3d.strokeStyle = `rgba(255,220,120,${0.4 + pulse * 0.25})`; ctx3d.lineWidth = w + 8; ctx3d.stroke();
+      }
+      ctx3d.beginPath(); ctx3d.moveTo(a.x, a.y); ctx3d.lineTo(b.x, b.y);
+      ctx3d.strokeStyle = shadeColor(hex, 0.65, 0.95); ctx3d.lineWidth = w; ctx3d.stroke();
+      ctx3d.beginPath(); ctx3d.moveTo(a.x, a.y); ctx3d.lineTo(b.x, b.y);
+      ctx3d.strokeStyle = shadeColor(hex, 1.35, 0.72); ctx3d.lineWidth = Math.max(1.5, w * 0.42); ctx3d.stroke();
+    }
+  }
+
+  function drawHumanBodySilhouette() {
+    const bodyCol = document.documentElement.classList.contains('light') ? 'rgba(20,90,78,0.14)' : 'rgba(94,201,182,0.14)';
+    const lineCol = document.documentElement.classList.contains('light') ? 'rgba(20,90,78,0.42)' : 'rgba(130,224,205,0.42)';
+    const drawBone = (p1, p2, w) => {
+      const a = project(...p1), b = project(...p2);
+      ctx3d.lineCap = 'round';
+      ctx3d.beginPath(); ctx3d.moveTo(a.x, a.y); ctx3d.lineTo(b.x, b.y);
+      ctx3d.strokeStyle = bodyCol; ctx3d.lineWidth = Math.max(4, w * (a.s + b.s) * 0.5); ctx3d.stroke();
+      ctx3d.strokeStyle = lineCol; ctx3d.lineWidth = 1.2; ctx3d.stroke();
+    };
+    // Head sphere
+    const hd = project(0, -112, 0);
+    ctx3d.beginPath(); ctx3d.ellipse(hd.x, hd.y, 26 * hd.s, 32 * hd.s, 0, 0, Math.PI * 2);
+    ctx3d.fillStyle = bodyCol; ctx3d.fill(); ctx3d.strokeStyle = lineCol; ctx3d.lineWidth = 1.3; ctx3d.stroke();
+    // Neck, Torso, Pelvis
+    drawBone([0, -82, 0], [0, -64, 0], 14);
+    drawBone([0, -58, 0], [0, 32, 0], 42);
+    drawBone([-32, -58, 0], [32, -58, 0], 14);
+    // Arms
+    drawBone([-38, -56, 0], [-56, 0, 6], 13);
+    drawBone([-56, 0, 6], [-72, 48, 12], 11);
+    drawBone([38, -56, 0], [56, 0, 6], 13);
+    drawBone([56, 0, 6], [72, 48, 12], 11);
+    // Legs
+    drawBone([-20, 32, 0], [-24, 92, 6], 18);
+    drawBone([-24, 92, 6], [-26, 152, 2], 14);
+    drawBone([20, 32, 0], [24, 92, 6], 18);
+    drawBone([24, 92, 6], [26, 152, 2], 14);
+    // Glowing central Sushumna spine axis
+    const s1 = project(0, -125, -4), s2 = project(0, 38, -4);
+    ctx3d.beginPath(); ctx3d.moveTo(s1.x, s1.y); ctx3d.lineTo(s2.x, s2.y);
+    ctx3d.strokeStyle = 'rgba(212,163,68,0.32)'; ctx3d.setLineDash([4,4]); ctx3d.lineWidth = 1.5; ctx3d.stroke(); ctx3d.setLineDash([]);
+  }
+
+  function render3DFrame(t) {
+    const isLight = document.documentElement.classList.contains('light');
+    // Background gradient (Observatory Teal / Botanical Ivory)
+    const bg = ctx3d.createRadialGradient(cw * 0.5, ch * 0.44, 20, cw * 0.5, ch * 0.5, Math.max(cw, ch) * 0.72);
+    if (isLight) {
+      bg.addColorStop(0, '#eef5f2');
+      bg.addColorStop(1, '#d3e2dc');
+    } else {
+      bg.addColorStop(0, '#123036');
+      bg.addColorStop(0.65, '#0a1c21');
+      bg.addColorStop(1, '#061114');
+    }
+    ctx3d.fillStyle = bg;
+    ctx3d.fillRect(0, 0, cw, ch);
+
+    // Subtle concentric equatorial calibration rings
+    ctx3d.save();
+    ctx3d.strokeStyle = isLight ? 'rgba(15,81,70,0.08)' : 'rgba(127,227,203,0.07)';
+    ctx3d.lineWidth = 1;
+    for (let rad = 90; rad <= 200; rad += 55) {
+      ctx3d.beginPath();
+      ctx3d.ellipse(cw / 2, ch * 0.55, rad * zoom, rad * 0.25 * zoom, 0, 0, Math.PI * 2);
+      ctx3d.stroke();
+    }
+    ctx3d.restore();
+
+    if (autoRotate && !dragging) targetRotY += 0.0042;
+    rotY += (targetRotY - rotY) * 0.1;
+    rotX += (targetRotX - rotX) * 0.1;
+    zoom += (targetZoom - zoom) * 0.12;
+
+    const model = currentModel();
+    const target = currentTarget();
+    const beatScale = model.beat ? (1 + Math.pow(Math.max(0, Math.sin(t * 0.0052)), 6) * 0.065) : 1;
+    const pulse = (Math.sin(t * 0.006) + 1) * 0.5;
+    const exp = explodeAmt / 100;
+
+    // Ambient floating motes
+    for (const m of ambientMotes) {
+      const p = project(m.x, m.y + Math.sin(t * 0.001 * m.speed + m.x) * 8, m.z);
+      ctx3d.beginPath(); ctx3d.arc(p.x, p.y, Math.max(0.8, m.r * p.s), 0, Math.PI * 2);
+      ctx3d.fillStyle = isLight ? 'rgba(15,81,70,0.18)' : 'rgba(127,227,203,0.18)';
+      ctx3d.fill();
+    }
+
+    // Back-shell membrane for Cell / Kidney silhouette
+    if (model.id === 'cell') {
+      const ctr = project(0, 0, 0);
+      const mr = (134 + exp * 48) * ctr.s;
+      const isMemTarget = target && target.id === 'membrane';
+      ctx3d.beginPath(); ctx3d.arc(ctr.x, ctr.y, mr, 0, Math.PI * 2);
+      const mg = ctx3d.createRadialGradient(ctr.x - mr * 0.3, ctr.y - mr * 0.3, mr * 0.2, ctr.x, ctr.y, mr);
+      mg.addColorStop(0, 'rgba(94,201,182,0.03)');
+      mg.addColorStop(0.82, 'rgba(94,201,182,0.11)');
+      mg.addColorStop(1, isMemTarget ? `rgba(247,208,107,${0.55 + pulse * 0.35})` : 'rgba(94,201,182,0.42)');
+      ctx3d.fillStyle = mg; ctx3d.fill();
+      ctx3d.lineWidth = isMemTarget ? 3.2 : 1.8;
+      ctx3d.strokeStyle = isMemTarget ? '#f7d06b' : 'rgba(94,201,182,0.45)';
+      ctx3d.stroke();
+    }
+    if (model.id === 'kidney') {
+      const k1 = project(-18, 0, 0);
+      ctx3d.save();
+      ctx3d.beginPath();
+      ctx3d.ellipse(k1.x - 10 * k1.s, k1.y, 76 * k1.s, 108 * k1.s, -0.14, 0, Math.PI * 2);
+      ctx3d.fillStyle = 'rgba(196,106,82,0.15)'; ctx3d.fill();
+      ctx3d.strokeStyle = 'rgba(196,106,82,0.48)'; ctx3d.lineWidth = 2; ctx3d.stroke();
+      ctx3d.restore();
+    }
+    if (model.id === 'brain') {
+      const bc = project(0, -14, -4);
+      ctx3d.beginPath(); ctx3d.ellipse(bc.x, bc.y, 88 * bc.s, 72 * bc.s, 0, 0, Math.PI * 2);
+      ctx3d.fillStyle = 'rgba(212,163,68,0.06)'; ctx3d.fill();
+      ctx3d.strokeStyle = 'rgba(212,163,68,0.22)'; ctx3d.lineWidth = 1.4; ctx3d.stroke();
+    }
+    if (model.id === 'heart') {
+      const hc = project(2, 18, 8);
+      ctx3d.save();
+      ctx3d.translate(hc.x, hc.y);
+      ctx3d.rotate(-0.18);
+      ctx3d.scale(hc.s * beatScale, hc.s * beatScale);
+      ctx3d.beginPath();
+      ctx3d.moveTo(0, -68);
+      ctx3d.bezierCurveTo(68, -76, 98, -10, 56, 56);
+      ctx3d.bezierCurveTo(32, 92, 6, 108, -16, 106);
+      ctx3d.bezierCurveTo(-48, 102, -96, 44, -84, -18);
+      ctx3d.bezierCurveTo(-76, -62, -32, -74, 0, -68);
+      ctx3d.closePath();
+      ctx3d.fillStyle = 'rgba(196,62,62,0.12)';
+      ctx3d.fill();
+      ctx3d.strokeStyle = 'rgba(232,115,105,0.34)';
+      ctx3d.lineWidth = 2;
+      ctx3d.stroke();
+      ctx3d.restore();
+    }
+    if (model.isBody) drawHumanBodySilhouette();
+
+    // Sort parts by camera Z depth (painter's algorithm)
+    const renderList = model.parts.map(part => {
+      const ex = part.shape === 'shell' ? 0 : exp * 0.92;
+      const px = part.pos[0] * (1 + ex) * beatScale;
+      const py = part.pos[1] * (1 + ex) * beatScale;
+      const pz = part.pos[2] * (1 + ex) * beatScale;
+      const p = project(px, py, pz);
+      return { part, px, py, pz, p };
+    }).sort((a, b) => b.p.z - a.p.z);
+
+    projectedHits = [];
+    let activeScreenPos = null;
+    const pinItems = [];
+
+    for (const item of renderList) {
+      const { part, px, py, pz, p } = item;
+      const isTarget = target && target.id === part.id;
+      const r = Math.max(8, part.size[0] * 0.72 * p.s * (isTarget ? 1 + pulse * 0.08 : 1));
+      if (isTarget) activeScreenPos = { x: p.x, y: p.y, r, part };
+      projectedHits.push({ id: part.id, x: p.x, y: p.y, r: Math.max(18, r + 6), z: p.z });
+
+      if (part.shape === 'shell') {
+        drawShadedBall(p.x, p.y, 12 * p.s, part.color, isTarget, pulse, 0.9);
+      } else if (part.shape === 'capsule') {
+        drawTube3D([[px - 22, py - 10, pz - 6], [px, py, pz], [px + 22, py + 10, pz + 6]], 14, part.color, isTarget, pulse);
+        drawShadedBall(p.x, p.y, 6 * p.s, '#ffd1a6', false, 0, 0.65);
+      } else if (part.shape === 'stack') {
+        for (let k = -2; k <= 2; k++) {
+          drawTube3D([[px - 22, py + k * 7, pz - 4], [px, py + k * 7 - 5, pz + 8], [px + 22, py + k * 7, pz - 4]], 5, part.color, isTarget, pulse);
+        }
+      } else if (part.shape === 'ribbon' || part.shape === 'tubecluster') {
+        for (let k = -1; k <= 1; k++) {
+          drawTube3D([[px - 26, py + k * 12, pz + k * 5], [px - 6, py + k * 12 + 8, pz + 10], [px + 24, py + k * 12 - 6, pz - 6]], 6.5, part.color, isTarget, pulse);
+        }
+      } else if (part.shape === 'dots') {
+        const offs = [[0,0,0],[14,8,6],[-14,-6,8],[6,-14,-6],[-10,12,-8]];
+        offs.forEach(([ox,oy,oz]) => {
+          const dp = project(px + ox, py + oy, pz + oz);
+          drawShadedBall(dp.x, dp.y, Math.max(4, part.size[0] * 0.45 * dp.s), part.color, isTarget, pulse, 0.95);
+        });
+      } else if (part.shape === 'cross') {
+        drawTube3D([[px - 14, py, pz], [px + 14, py, pz]], 5, part.color, isTarget, pulse);
+        drawTube3D([[px, py - 14, pz], [px, py + 14, pz]], 5, part.color, isTarget, pulse);
+      } else if (part.shape === 'arch') {
+        drawTube3D([[-14, -42, 0], [8, -86, 4], [38, -94, -8], [48, -54, -24], [32, -8, -32]].map(v => [v[0]*beatScale, v[1]*beatScale, v[2]*beatScale]), 13, part.color, isTarget, pulse);
+      } else if (part.shape === 'tube') {
+        drawTube3D([[px, py - 30, pz], [px, py + 32, pz]], part.size[0] * 0.72, part.color, isTarget, pulse);
+      } else if (part.shape === 'tube_diag') {
+        drawTube3D([[px - 14, py + 24, pz + 8], [px + 6, py - 18, pz - 4], [px + 34, py - 24, pz - 16]], 11, part.color, isTarget, pulse);
+      } else if (part.shape === 'tube_h') {
+        drawTube3D([[px - 26, py, pz], [px + 26, py, pz]], 9, part.color, isTarget, pulse);
+      } else if (part.shape === 'coronary') {
+        drawTube3D([[px, py - 24, pz], [px - 6, py, pz + 8], [px + 14, py + 26, pz - 4]], 4.2, part.color, isTarget, pulse);
+        drawTube3D([[px - 6, py, pz + 8], [px - 22, py + 14, pz + 2]], 3, part.color, isTarget, pulse);
+      } else if (part.shape === 'loop') {
+        drawTube3D([[px - 10, py - 26, pz], [px - 10, py + 24, pz], [px, py + 34, pz], [px + 10, py + 24, pz], [px + 10, py - 26, pz]], 5.5, part.color, isTarget, pulse);
+      } else if (part.shape === 'node') {
+        drawShadedBall(p.x, p.y, r * (isTarget ? 1.25 : 0.92), part.color, isTarget, pulse, 0.98);
+      } else {
+        drawShadedBall(p.x, p.y, r, part.color, isTarget, pulse, 0.94);
+      }
+
+      if (showLabels && !isTarget) {
+        pinItems.push({ part, x: p.x, y: p.y, txt: labLang === 'modern' ? part.name : part.sanskrit });
+      }
+    }
+
+    // Collision-free Left & Right surgical callout rails for Pins: On
+    if (showLabels && pinItems.length > 0 && cw >= 420) {
+      const leftPins = pinItems.filter(it => it.x < cw * 0.5).sort((a, b) => a.y - b.y);
+      const rightPins = pinItems.filter(it => it.x >= cw * 0.5).sort((a, b) => a.y - b.y);
+      const spreadRail = (arr, isLeft) => {
+        const minGap = 24;
+        const startY = Math.max(54, ch * 0.16);
+        const endY = ch - 38;
+        const slots = arr.map((it, idx) => ({ ...it, ly: Math.max(startY, Math.min(endY, it.y)) }));
+        for (let i = 1; i < slots.length; i++) {
+          if (slots[i].ly - slots[i - 1].ly < minGap) slots[i].ly = slots[i - 1].ly + minGap;
+        }
+        if (slots.length && slots[slots.length - 1].ly > endY) {
+          const shift = slots[slots.length - 1].ly - endY;
+          for (let i = 0; i < slots.length; i++) slots[i].ly = Math.max(startY, slots[i].ly - shift);
+        }
+        ctx3d.font = '600 12px system-ui, sans-serif';
+        ctx3d.textBaseline = 'middle';
+        slots.forEach(s => {
+          const ax = isLeft ? 14 : cw - 14;
+          const tw = ctx3d.measureText(s.txt).width;
+          const ex = isLeft ? ax + tw + 10 : ax - tw - 10;
+          ctx3d.beginPath();
+          ctx3d.moveTo(s.x, s.y);
+          ctx3d.lineTo(ex, s.ly);
+          ctx3d.strokeStyle = isLight ? 'rgba(15,81,70,0.38)' : 'rgba(160,224,210,0.38)';
+          ctx3d.lineWidth = 1;
+          ctx3d.stroke();
+          ctx3d.beginPath(); ctx3d.arc(s.x, s.y, 2.5, 0, Math.PI * 2);
+          ctx3d.fillStyle = s.part.color; ctx3d.fill();
+          ctx3d.fillStyle = isLight ? 'rgba(12,34,30,0.88)' : 'rgba(228,242,238,0.92)';
+          ctx3d.textAlign = isLeft ? 'left' : 'right';
+          ctx3d.fillText(s.txt, ax, s.ly);
+        });
+        ctx3d.textBaseline = 'alphabetic';
+      };
+      spreadRail(leftPins, true);
+      spreadRail(rightPins, false);
+    }
+
+    // Active Target Leader Callout
+    if (activeScreenPos) {
+      const { x, y, r, part } = activeScreenPos;
+      const rightSide = x < cw * 0.52;
+      const lx = rightSide ? Math.min(cw - 118, x + r + 42) : Math.max(118, x - r - 42);
+      const ly = Math.max(52, Math.min(ch - 46, y - 24));
+      ctx3d.beginPath();
+      ctx3d.moveTo(x + (rightSide ? r * 0.7 : -r * 0.7), y - r * 0.2);
+      ctx3d.lineTo(lx + (rightSide ? -10 : 10), ly);
+      ctx3d.strokeStyle = '#f7d06b';
+      ctx3d.lineWidth = 2;
+      ctx3d.stroke();
+
+      ctx3d.beginPath(); ctx3d.arc(x, y, r + 4 + pulse * 4, 0, Math.PI * 2);
+      ctx3d.strokeStyle = `rgba(247,208,107,${0.5 + pulse * 0.35})`; ctx3d.lineWidth = 1.6; ctx3d.stroke();
+
+      let badgeText = '???';
+      if (labMode === 'explore') badgeText = labLang === 'modern' ? part.name : part.sanskrit;
+      else if (labMode === 'bilingual') badgeText = labLang === 'modern' ? part.name : part.sanskrit;
+      else badgeText = `TYPE PART #${deckIdx + 1}`;
+
+      ctx3d.font = '700 12px ui-monospace, monospace';
+      const tw = ctx3d.measureText(badgeText).width + 20;
+      const bx = rightSide ? lx - 10 : lx + 10 - tw;
+      const by = ly - 13;
+      ctx3d.fillStyle = 'rgba(10,24,28,0.92)';
+      ctx3d.strokeStyle = '#f7d06b';
+      ctx3d.lineWidth = 1.5;
+      ctx3d.beginPath();
+      ctx3d.roundRect(bx, by, tw, 26, 8);
+      ctx3d.fill(); ctx3d.stroke();
+      ctx3d.fillStyle = '#fde69a';
+      ctx3d.textAlign = 'center';
+      ctx3d.textBaseline = 'middle';
+      ctx3d.fillText(badgeText, bx + tw / 2, by + 13.5);
+      ctx3d.textBaseline = 'alphabetic';
+    }
+
+    // Burst celebration particles
+    for (let i = burstParticles.length - 1; i >= 0; i--) {
+      const bp = burstParticles[i];
+      bp.x += bp.vx; bp.y += bp.vy; bp.vy += 0.12; bp.life -= 0.032;
+      if (bp.life <= 0) { burstParticles.splice(i, 1); continue; }
+      ctx3d.beginPath(); ctx3d.arc(bp.x, bp.y, bp.r * bp.life, 0, Math.PI * 2);
+      ctx3d.fillStyle = shadeColor(bp.color, 1.3, bp.life);
+      ctx3d.fill();
+    }
+
+    requestAnimationFrame(render3DFrame);
+  }
+
+  // Camera orbit & click-to-pick
+  canvas3d.addEventListener('pointerdown', (e) => {
+    dragging = true; dragDist = 0; lastPX = e.clientX; lastPY = e.clientY;
+    canvas3d.setPointerCapture(e.pointerId);
+  });
+  canvas3d.addEventListener('pointermove', (e) => {
+    if (!dragging) return;
+    const dx = e.clientX - lastPX, dy = e.clientY - lastPY;
+    dragDist += Math.hypot(dx, dy);
+    targetRotY += dx * 0.01;
+    targetRotX = Math.max(-1.15, Math.min(1.15, targetRotX + dy * 0.01));
+    lastPX = e.clientX; lastPY = e.clientY;
+  });
+  canvas3d.addEventListener('pointerup', (e) => {
+    dragging = false;
+    if (dragDist < 6) {
+      const rect = canvas3d.getBoundingClientRect();
+      const mx = e.clientX - rect.left, my = e.clientY - rect.top;
+      const hit = projectedHits
+        .filter(h => Math.hypot(h.x - mx, h.y - my) <= h.r)
+        .sort((a, b) => a.z - b.z)[0];
+      if (hit) {
+        selectedPartId = hit.id;
+        const part = currentModel().parts.find(p => p.id === hit.id);
+        if (labMode === 'explore') {
+          showInspector(part, 'Inspected');
+          focusOnPart(part);
+        } else {
+          // Clicking jumps clue preview in explore or nudges focus
+          if (part && part.id === currentTarget().id) {
+            toast('That is the pulsing target — type its name!', 'info');
+            document.getElementById('lab-type-input').focus();
+          } else {
+            showInspector(part, 'Peeked');
+            toast(`Peeked: ${part.name} (keep typing the yellow target!)`, 'info');
+          }
+        }
+        renderPartStrip();
+      }
+    }
+  });
+  canvas3d.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    targetZoom = Math.max(0.68, Math.min(1.65, targetZoom - e.deltaY * 0.0008));
+  }, { passive: false });
+
+  function focusOnPart(part) {
+    if (!part) return;
+    targetRotY = Math.atan2(-part.pos[0], Math.max(25, Math.abs(part.pos[2]) + 40)) * 0.85;
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function loadModel(id) {
+    curModelId = id;
+    const m = currentModel();
+    document.getElementById('lab-model-title').textContent = m.title;
+    document.getElementById('lab-model-sub').textContent = `${m.sub} · Drag to orbit`;
+    document.querySelectorAll('.model-btn').forEach(b => {
+      const active = b.dataset.model === id;
+      b.style.background = active ? 'var(--primary)' : 'var(--background)';
+      b.style.color = active ? 'var(--primary-foreground)' : 'var(--foreground)';
+      b.style.borderColor = active ? 'var(--primary)' : 'var(--border)';
+    });
+    deck = shuffle(m.parts);
+    deckIdx = 0; hintCount = 0; selectedPartId = deck[0].id;
+    targetZoom = 1.0; targetRotX = 0.25;
+    renderPartStrip();
+    syncLabPrompt();
+    if (labMode === 'explore') showInspector(deck[0], 'Explore Mode');
+  }
+
+  function renderPartStrip() {
+    const strip = document.getElementById('lab-part-strip');
+    const target = currentTarget();
+    strip.innerHTML = currentModel().parts.map((p, i) => {
+      const active = target && target.id === p.id;
+      const lbl = labMode === 'explore' ? p.name : `#${i + 1}`;
+      return `<button class="part-chip px-2 py-1 rounded-md border text-xs font-medium cursor-pointer transition ${active ? 'border-[var(--primary)] font-bold' : 'border-[var(--border)] text-[var(--muted-foreground)]'}" style="${active ? 'background:rgba(212,163,68,0.16); color:var(--foreground);' : ''}" data-pid="${p.id}">${escHtml(lbl)}</button>`;
+    }).join('');
+    strip.querySelectorAll('.part-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const part = currentModel().parts.find(x => x.id === btn.dataset.pid);
+        selectedPartId = part.id;
+        focusOnPart(part);
+        if (labMode === 'explore') showInspector(part, 'Selected');
+        else {
+          const idx = deck.findIndex(x => x.id === part.id);
+          if (idx >= 0) { deckIdx = idx; hintCount = 0; syncLabPrompt(); }
+        }
+        renderPartStrip();
+      });
+    });
+  }
+
+  function showInspector(part, statusText = 'Locked!') {
+    if (!part) return;
+    document.getElementById('insp-title').textContent = part.name;
+    document.getElementById('insp-sanskrit').textContent = `Ayurveda / Sanskrit: ${part.sanskrit}`;
+    document.getElementById('insp-badge').textContent = statusText;
+    document.getElementById('insp-desc').textContent = part.clue;
+    document.getElementById('insp-ayu').textContent = part.ayu;
+    document.getElementById('insp-mnemonic').textContent = part.mnemonic;
+    document.getElementById('insp-meta').classList.remove('hidden');
+  }
+
+  function syncLabPrompt() {
+    const part = currentTarget();
+    if (!part) return;
+    const ans = expectedAnswer(part);
+    const inp = document.getElementById('lab-type-input');
+    inp.value = '';
+    wordStartTime = 0;
+
+    document.getElementById('lab-progress-num').textContent = `${deckIdx + 1}/${deck.length}`;
+    document.getElementById('lab-combo').textContent = `x${combo}`;
+
+    const isExplore = labMode === 'explore';
+    document.getElementById('lab-ghost-box').classList.toggle('hidden', isExplore);
+    document.getElementById('lab-input-row').classList.toggle('hidden', isExplore);
+    document.getElementById('lab-type-footer').classList.toggle('hidden', isExplore);
+    document.getElementById('lab-acc-wrap').classList.toggle('hidden', isExplore);
+    document.getElementById('lab-explore-nav').classList.toggle('hidden', !isExplore);
+
+    if (isExplore) {
+      const idx = currentModel().parts.findIndex(p => p.id === part.id);
+      document.getElementById('lab-progress-num').textContent = `${idx + 1}/${currentModel().parts.length}`;
+      document.getElementById('lab-prompt-kicker').textContent = 'Explore & Dissect Mode';
+      document.getElementById('lab-prompt-heading').textContent = `${part.name} · ${part.sanskrit}`;
+      document.getElementById('lab-clue-tag').textContent = 'Dissection Note';
+      document.getElementById('lab-clue-prof').textContent = currentModel().prof;
+      document.getElementById('lab-clue-text').textContent = part.clue;
+      document.getElementById('lab-clue-extra').textContent = `Ayurvedic Link: ${part.ayu}`;
+      document.getElementById('lab-clue-extra').classList.remove('hidden');
+      showInspector(part, 'Dissected');
+    } else {
+      inp.disabled = false;
+      inp.placeholder = labMode === 'bilingual'
+        ? (labLang === 'modern' ? 'Type its Sanskrit term...' : 'Type its Modern term...')
+        : (labLang === 'modern' ? 'Type modern name...' : 'Type Sanskrit name...');
+      document.getElementById('lab-prompt-kicker').textContent = labMode === 'bilingual' ? 'Bilingual Exam Swap' : 'Type-Lock Blitz';
+      document.getElementById('lab-prompt-heading').textContent = labMode === 'bilingual'
+        ? `Match: ${labLang === 'modern' ? part.name : part.sanskrit}`
+        : 'Type the pulsing structure';
+      document.getElementById('lab-clue-tag').textContent = part.subject;
+      document.getElementById('lab-clue-prof').textContent = currentModel().prof;
+      document.getElementById('lab-clue-text').textContent = part.clue;
+      document.getElementById('lab-clue-extra').textContent = hintCount > 0 ? `Mnemonic clue: ${part.mnemonic}` : '';
+      document.getElementById('lab-clue-extra').classList.toggle('hidden', hintCount === 0);
+      renderGhostChars(ans, '');
+    }
+    focusOnPart(part);
+  }
+
+  document.getElementById('lab-prev-part').addEventListener('click', () => {
+    const parts = currentModel().parts;
+    const i = Math.max(0, parts.findIndex(p => p.id === (selectedPartId || parts[0].id)));
+    const next = parts[(i - 1 + parts.length) % parts.length];
+    selectedPartId = next.id;
+    syncLabPrompt(); renderPartStrip();
+  });
+  document.getElementById('lab-next-part').addEventListener('click', () => {
+    const parts = currentModel().parts;
+    const i = Math.max(0, parts.findIndex(p => p.id === (selectedPartId || parts[0].id)));
+    const next = parts[(i + 1) % parts.length];
+    selectedPartId = next.id;
+    syncLabPrompt(); renderPartStrip();
+  });
+
+  function renderGhostChars(targetStr, typedStr) {
+    const cleanTarget = targetStr;
+    const html = Array.from(cleanTarget).map((ch, idx) => {
+      if (ch === ' ') return `<span class="inline-block w-3"></span>`;
+      const showHint = idx < hintCount;
+      if (idx < typedStr.length) {
+        const match = normText(typedStr[idx]) === normText(ch);
+        return `<span style="color:${match ? '#2ca58d' : '#d9534f'};">${escHtml(match ? ch : typedStr[idx])}</span>`;
+      }
+      if (idx === typedStr.length) {
+        return `<span class="typing-caret px-0.5 text-[var(--muted-foreground)]">${showHint ? escHtml(ch) : '_'}</span>`;
+      }
+      return `<span class="text-[var(--muted-foreground)] opacity-55">${showHint ? escHtml(ch) : '·'}</span>`;
+    }).join('');
+    document.getElementById('lab-ghost-chars').innerHTML = html;
+  }
+
+  document.getElementById('lab-type-input').addEventListener('input', (e) => {
+    if (labMode === 'explore') return;
+    const part = currentTarget();
+    const target = expectedAnswer(part);
+    const val = e.target.value;
+    if (!wordStartTime && val.length > 0) wordStartTime = performance.now();
+
+    const lastIdx = val.length - 1;
+    if (lastIdx >= 0) {
+      typedKeystrokes++;
+      const expectedChar = target[lastIdx] || '';
+      if (normText(val[lastIdx]) === normText(expectedChar)) {
+        correctKeystrokes++;
+        playSound('key');
+      } else {
+        playSound('typo');
+      }
+    }
+    const acc = typedKeystrokes ? Math.round((correctKeystrokes / typedKeystrokes) * 100) : 100;
+    document.getElementById('lab-accuracy').textContent = `${acc}%`;
+
+    renderGhostChars(target, val);
+
+    if (normText(val) === normText(target)) {
+      const secs = Math.max(0.6, (performance.now() - (wordStartTime || performance.now() - 1000)) / 1000);
+      const wpm = Math.min(140, Math.round((target.length / 5) / (secs / 60)));
+      document.getElementById('lab-wpm').textContent = wpm;
+      if (wpm > state.bestWpm) state.bestWpm = wpm;
+      combo = Math.min(5, combo + 1);
+      if (combo > state.maxCombo) state.maxCombo = combo;
+      state.lockedTotal++;
+      markMastery(part.subject, true);
+      queueSRS({
+        id: `${curModelId}:${part.id}`, cat: part.subject,
+        q: `Identify & define: ${part.name} (${part.sanskrit})`,
+        sub: currentModel().title,
+        a: `${part.name} · ${part.sanskrit}`,
+        detail: part.clue,
+        hook: `${part.ayu} — ${part.mnemonic}`
+      }, false);
+
+      playSound('lock');
+      const hit = projectedHits.find(h => h.id === part.id);
+      if (hit) spawnBurst(hit.x, hit.y, '#f7d06b');
+      document.getElementById('lab-typing-card').classList.add('anim-pop');
+      setTimeout(() => document.getElementById('lab-typing-card').classList.remove('anim-pop'), 280);
+
+      showInspector(part, `Locked! (${wpm} WPM)`);
+      addXP(12 + combo * 3, `${part.name} locked x${combo}`);
+
+      hintCount = 0;
+      deckIdx++;
+      if (deckIdx >= deck.length) {
+        playSound('fanfare');
+        addXP(40, `${currentModel().title} Mastered!`);
+        toast(`Completed ${currentModel().title}! Shuffling fresh round.`, 'gold');
+        deck = shuffle(currentModel().parts);
+        deckIdx = 0;
+      }
+      renderPartStrip();
+      setTimeout(syncLabPrompt, 260);
+    }
+  });
+
+  document.getElementById('lab-type-input').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && labMode !== 'explore') {
+      revealHint(true);
+    }
+  });
+
+  function revealHint(full = false) {
+    const part = currentTarget();
+    const target = expectedAnswer(part);
+    hintCount = full ? target.length : Math.min(target.length, hintCount + 2);
+    combo = 1;
+    document.getElementById('lab-combo').textContent = 'x1';
+    if (full) {
+      markMastery(part.subject, false);
+      queueSRS({
+        id: `${curModelId}:${part.id}`, cat: part.subject,
+        q: `Identify & define: ${part.name} (${part.sanskrit})`,
+        sub: currentModel().title,
+        a: `${part.name} · ${part.sanskrit}`,
+        detail: part.clue,
+        hook: `${part.ayu} — ${part.mnemonic}`
+      }, true);
+      showInspector(part, 'Added to Memory Queue');
+      toast('Revealed & queued in SM-2 for tomorrow!', 'info');
+    }
+    syncLabPrompt();
+    document.getElementById('lab-type-input').focus();
+  }
+
+  document.getElementById('lab-hint-btn').addEventListener('click', () => revealHint(false));
+  document.getElementById('lab-skip-btn').addEventListener('click', () => {
+    const part = currentTarget();
+    combo = 1; markMastery(part.subject, false);
+    queueSRS({
+      id: `${curModelId}:${part.id}`, cat: part.subject,
+      q: `Identify: ${part.name} (${part.sanskrit})`,
+      sub: currentModel().title, a: `${part.name} · ${part.sanskrit}`,
+      detail: part.clue, hook: part.mnemonic
+    }, true);
+    showInspector(part, 'Skipped → Queued');
+    hintCount = 0; deckIdx = (deckIdx + 1) % deck.length;
+    renderPartStrip(); syncLabPrompt();
+  });
+  document.getElementById('lab-new-round').addEventListener('click', () => {
+    deck = shuffle(currentModel().parts); deckIdx = 0; hintCount = 0;
+    renderPartStrip(); syncLabPrompt(); toast('Model deck shuffled!', 'info');
+  });
+
+  document.querySelectorAll('.model-btn').forEach(b => b.addEventListener('click', () => loadModel(b.dataset.model)));
+  document.getElementById('lab-mode').addEventListener('change', (e) => { labMode = e.target.value; hintCount = 0; syncLabPrompt(); renderPartStrip(); });
+  document.getElementById('lab-lang').addEventListener('change', (e) => { labLang = e.target.value; hintCount = 0; syncLabPrompt(); });
+  document.getElementById('lab-explode').addEventListener('input', (e) => { explodeAmt = +e.target.value; });
+  document.getElementById('lab-autorotate').addEventListener('click', (e) => { autoRotate = !autoRotate; e.target.textContent = `Orbit: ${autoRotate ? 'On' : 'Off'}`; });
+  document.getElementById('lab-labels').addEventListener('click', (e) => { showLabels = !showLabels; e.target.textContent = `Pins: ${showLabels ? 'On' : 'Off'}`; });
+  document.getElementById('lab-reset-cam').addEventListener('click', () => { targetRotY = 0.45; targetRotX = 0.28; targetZoom = 1.0; explodeAmt = 0; document.getElementById('lab-explode').value = 0; });
+
+  /* =========================================================
+     5. DRAVYAGUNA ALCHEMY LAB
+  ========================================================= */
+  let drMode = 'cauldron', drCaseIdx = 0, drLatinIdx = 0, drLatinHint = 0, drLockedCase = false;
+
+  document.querySelectorAll('.dr-mode-btn').forEach(b => b.addEventListener('click', () => {
+    drMode = b.dataset.drmode;
+    renderDravyaView();
+  }));
+
+  function renderDravyaView() {
+    document.querySelectorAll('.dr-mode-btn').forEach(b => {
+      const a = b.dataset.drmode === drMode;
+      b.style.background = a ? 'var(--primary)' : 'var(--background)';
+      b.style.color = a ? 'var(--primary-foreground)' : 'var(--foreground)';
+      b.style.borderColor = a ? 'var(--primary)' : 'var(--border)';
+    });
+    document.getElementById('dr-cauldron-view').classList.toggle('hidden', drMode !== 'cauldron');
+    document.getElementById('dr-latin-view').classList.toggle('hidden', drMode !== 'latin');
+    document.getElementById('dr-atlas-view').classList.toggle('hidden', drMode !== 'atlas');
+    if (drMode === 'cauldron') loadDravyaCase();
+    if (drMode === 'latin') loadDravyaLatin();
+    if (drMode === 'atlas') renderDravyaAtlas();
+  }
+
+  function loadDravyaCase() {
+    drLockedCase = false;
+    const c = DRAVYA_CASES[drCaseIdx % DRAVYA_CASES.length];
+    document.getElementById('dr-score-pill').textContent = `Solved: ${state.dravyaSolved}`;
+    document.getElementById('dr-case-prompt').textContent = c.prompt;
+    document.getElementById('dr-case-tags').innerHTML = c.tags.map(t => `<span class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--card)] font-medium">${escHtml(t)}</span>`).join('');
+    document.getElementById('dr-feedback').classList.add('hidden');
+
+    const correct = DRAVYAS.find(d => d.id === c.answer);
+    const distractors = shuffle(DRAVYAS.filter(d => d.id !== c.answer)).slice(0, 5);
+    const choices = shuffle([correct, ...distractors]);
+
+    document.getElementById('dr-choice-grid').innerHTML = choices.map(h => `
+      <button class="dr-pick text-left p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] transition cursor-pointer space-y-1" data-hid="${h.id}">
+        <div class="flex items-center justify-between gap-2">
+          <span class="serif-display font-bold text-sm">${escHtml(h.name)}</span>
+          <span class="text-xs px-1.5 py-0.5 rounded border border-[var(--border)] mono-num">${escHtml(h.virya)}</span>
+        </div>
+        <div class="text-xs italic text-[var(--muted-foreground)]">${escHtml(h.latin)}</div>
+        <div class="text-xs text-[var(--muted-foreground)]">${escHtml(h.rasa)} · Vipaka: ${escHtml(h.vipaka)}</div>
+      </button>
+    `).join('');
+
+    document.querySelectorAll('.dr-pick').forEach(btn => btn.addEventListener('click', () => {
+      if (drLockedCase) return;
+      const ok = btn.dataset.hid === c.answer;
+      const fb = document.getElementById('dr-feedback');
+      fb.classList.remove('hidden');
+      if (ok) {
+        drLockedCase = true;
+        btn.style.borderColor = '#2ca58d';
+        btn.style.background = 'rgba(44,165,141,0.14)';
+        fb.style.borderColor = '#2ca58d'; fb.style.background = 'rgba(44,165,141,0.1)';
+        fb.textContent = `Perfect formulation! ${c.why}`;
+        playSound('lock');
+        state.dravyaSolved++;
+        markMastery('Dravyaguna', true);
+        addXP(18, `${correct.name} matched!`);
+        document.getElementById('dr-score-pill').textContent = `Solved: ${state.dravyaSolved}`;
+      } else {
+        btn.style.borderColor = '#d9534f';
+        btn.classList.add('anim-shake');
+        setTimeout(() => btn.classList.remove('anim-shake'), 350);
+        fb.style.borderColor = '#d9534f'; fb.style.background = 'rgba(217,83,79,0.08)';
+        fb.textContent = `Not quite — check the Virya/Vipaka clue above and try again!`;
+        playSound('typo');
+        markMastery('Dravyaguna', false);
+        queueSRS({
+          id:`dravya:${correct.id}`, cat:'Dravyaguna',
+          q:`Which herb matches: ${c.tags.join(' · ')}?`,
+          sub:'Prescription Rush Miss', a:`${correct.name} (${correct.latin})`,
+          detail:`${correct.rasa} · ${correct.virya} · ${correct.vipaka} · ${correct.karma}`, hook: correct.hook
+        }, true);
+      }
+    }));
+  }
+  document.getElementById('dr-next-btn').addEventListener('click', () => { drCaseIdx = (drCaseIdx + 1) % DRAVYA_CASES.length; loadDravyaCase(); });
+
+  function loadDravyaLatin() {
+    const h = DRAVYAS[drLatinIdx % DRAVYAS.length];
+    drLatinHint = 0;
+    document.getElementById('dr-latin-progress').textContent = `${drLatinIdx + 1} / ${DRAVYAS.length}`;
+    document.getElementById('dr-latin-herb').textContent = h.name;
+    document.getElementById('dr-latin-clue').textContent = `Family: ${h.family} · Part: ${h.part}`;
+    document.getElementById('dr-latin-badges').innerHTML = [h.rasa, `Virya: ${h.virya}`, `Vipaka: ${h.vipaka}`]
+      .map(x => `<span class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] bg-[var(--background)]">${escHtml(x)}</span>`).join('');
+    document.getElementById('dr-latin-input').value = '';
+    document.getElementById('dr-latin-tip').textContent = h.hook;
+    renderLatinGhost(h.latin, '');
+  }
+  function renderLatinGhost(target, typed) {
+    document.getElementById('dr-latin-ghost').innerHTML = Array.from(target).map((ch, idx) => {
+      if (ch === ' ') return `<span class="inline-block w-3"></span>`;
+      if (idx < typed.length) {
+        const ok = typed[idx].toLowerCase() === ch.toLowerCase();
+        return `<span style="color:${ok ? '#2ca58d' : '#d9534f'};">${escHtml(ok ? ch : typed[idx])}</span>`;
+      }
+      return `<span class="text-[var(--muted-foreground)] opacity-55">${idx < drLatinHint ? escHtml(ch) : '·'}</span>`;
+    }).join('');
+  }
+  document.getElementById('dr-latin-input').addEventListener('input', (e) => {
+    const h = DRAVYAS[drLatinIdx % DRAVYAS.length];
+    renderLatinGhost(h.latin, e.target.value);
+    if (normText(e.target.value) === normText(h.latin)) {
+      playSound('lock');
+      markMastery('Dravyaguna', true);
+      addXP(15, `${h.latin} locked!`);
+      drLatinIdx = (drLatinIdx + 1) % DRAVYAS.length;
+      setTimeout(loadDravyaLatin, 260);
+    } else playSound('key');
+  });
+  document.getElementById('dr-latin-hint').addEventListener('click', () => {
+    const h = DRAVYAS[drLatinIdx % DRAVYAS.length];
+    drLatinHint = Math.min(h.latin.length, drLatinHint + 2);
+    renderLatinGhost(h.latin, document.getElementById('dr-latin-input').value);
+  });
+  document.getElementById('dr-latin-skip').addEventListener('click', () => {
+    drLatinIdx = (drLatinIdx + 1) % DRAVYAS.length; loadDravyaLatin();
+  });
+
+  function renderDravyaAtlas() {
+    const q = normText(document.getElementById('dr-search').value);
+    const vf = document.getElementById('dr-filter-virya').value;
+    const rf = document.getElementById('dr-filter-rasa').value;
+    const rows = DRAVYAS.filter(h => {
+      if (vf !== 'all' && !h.virya.toLowerCase().includes(vf.toLowerCase())) return false;
+      if (rf !== 'all' && !h.rasa.toLowerCase().includes(rf.toLowerCase())) return false;
+      if (q && !normText(`${h.name} ${h.latin} ${h.family} ${h.karma} ${h.dosha}`).includes(q)) return false;
+      return true;
+    });
+    document.getElementById('dr-atlas-grid').innerHTML = rows.map(h => `
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-2xl p-4 space-y-2">
+        <div class="flex items-start justify-between gap-2">
+          <div>
+            <h4 class="serif-display font-bold text-base">${escHtml(h.name)}</h4>
+            <div class="text-xs italic text-[var(--muted-foreground)]">${escHtml(h.latin)} · ${escHtml(h.family)}</div>
+          </div>
+          <span class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] font-semibold shrink-0" style="color:${h.virya.includes('Ushna') ? '#e06a3b' : '#58b2dc'};">${escHtml(h.virya)}</span>
+        </div>
+        <div class="grid grid-cols-2 gap-1.5 text-xs">
+          <div class="p-1.5 rounded-lg bg-[var(--background)]"><strong>Rasa:</strong> ${escHtml(h.rasa)}</div>
+          <div class="p-1.5 rounded-lg bg-[var(--background)]"><strong>Vipaka:</strong> ${escHtml(h.vipaka)}</div>
+          <div class="p-1.5 rounded-lg bg-[var(--background)] col-span-2"><strong>Karma:</strong> ${escHtml(h.karma)}</div>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${escHtml(h.hook)}</p>
+      </div>
+    `).join('') || `<p class="text-xs text-[var(--muted-foreground)] col-span-full text-center py-8">No matching herbs found.</p>`;
+  }
+  ['dr-search', 'dr-filter-virya', 'dr-filter-rasa'].forEach(id => {
+    document.getElementById(id).addEventListener('input', renderDravyaAtlas);
+    document.getElementById(id).addEventListener('change', renderDravyaAtlas);
+  });
+
+  /* =========================================================
+     6. SHLOKA FLOW STUDIO
+  ========================================================= */
+  let shMode = 'cloze', shIdx = 0, shSolvedBlanks = {}, shActiveBlank = 0, shBuilt = [], shChantTimer = null;
+
+  const shSel = document.getElementById('shloka-select');
+  SHLOKAS.forEach((s, i) => {
+    const o = document.createElement('option');
+    o.value = i; o.textContent = `${s.ref.split('·')[0].trim()} — ${s.padas[0]}`;
+    shSel.appendChild(o);
+  });
+  shSel.addEventListener('change', (e) => { shIdx = +e.target.value; loadShloka(); });
+  document.querySelectorAll('.sh-mode-btn').forEach(b => b.addEventListener('click', () => {
+    shMode = b.dataset.shmode; stopChant(); loadShloka();
+  }));
+
+  function stopChant() {
+    if (shChantTimer) { clearInterval(shChantTimer); shChantTimer = null; }
+    const playBtn = document.getElementById('sh-chant-play');
+    if (playBtn) playBtn.textContent = '▶ Start Rhythm Chant';
+  }
+
+  function loadShloka() {
+    const s = SHLOKAS[shIdx];
+    document.querySelectorAll('.sh-mode-btn').forEach(b => {
+      const a = b.dataset.shmode === shMode;
+      b.style.background = a ? 'var(--primary)' : 'var(--background)';
+      b.style.color = a ? 'var(--primary-foreground)' : 'var(--foreground)';
+      b.style.borderColor = a ? 'var(--primary)' : 'var(--border)';
+    });
+    document.getElementById('sh-ref').textContent = s.ref;
+    document.getElementById('sh-exam-tag').textContent = s.tag;
+    document.getElementById('sh-devanagari').textContent = s.deva;
+    document.getElementById('sh-meaning').textContent = s.meaning;
+    document.getElementById('sh-hook').textContent = s.hook;
+    document.getElementById('sh-words').innerHTML = s.words.map(([w, m]) => `
+      <div class="flex justify-between gap-2 pb-1 border-b border-[var(--border)]/60">
+        <span class="font-semibold shrink-0">${escHtml(w)}</span>
+        <span class="text-[var(--muted-foreground)] text-right">${escHtml(m)}</span>
+      </div>
+    `).join('');
+
+    document.getElementById('sh-cloze-area').classList.toggle('hidden', shMode !== 'cloze');
+    document.getElementById('sh-scramble-area').classList.toggle('hidden', shMode !== 'scramble');
+    document.getElementById('sh-chant-area').classList.toggle('hidden', shMode !== 'chant');
+
+    if (shMode === 'cloze') {
+      shSolvedBlanks = {}; shActiveBlank = 0; renderCloze();
+    } else if (shMode === 'scramble') {
+      shBuilt = []; renderScramble();
+    } else {
+      renderChant(-1);
+    }
+  }
+
+  function renderCloze() {
+    const s = SHLOKAS[shIdx];
+    const tokens = s.padas.join(' | ').split(' ');
+    const used = {};
+    const html = tokens.map(tok => {
+      if (tok === '|') return `<span class="opacity-40 mx-1">|</span>`;
+      const n = normText(tok);
+      const bIdx = s.blanks.findIndex((b, idx) => !used[idx] && n.includes(normText(b).slice(0, Math.min(5, normText(b).length))));
+      if (bIdx !== -1) {
+        used[bIdx] = true;
+        if (shSolvedBlanks[bIdx]) {
+          return `<span class="px-1.5 py-0.5 rounded font-bold" style="background:rgba(44,165,141,0.18); color:#2ca58d;">${escHtml(tok)}</span>`;
+        }
+        const isAct = bIdx === shActiveBlank;
+        return `<button class="cloze-slot px-2 py-0.5 rounded border font-mono text-xs cursor-pointer ${isAct ? 'border-[var(--primary)] font-bold' : 'border-[var(--border)] text-[var(--muted-foreground)]'}" style="${isAct ? 'background:rgba(212,163,68,0.18);' : ''}" data-bi="${bIdx}">[${bIdx + 1}: ___]</button>`;
+      }
+      return `<span>${escHtml(tok)}</span>`;
+    }).join(' ');
+    document.getElementById('sh-cloze-verse').innerHTML = html;
+    document.querySelectorAll('.cloze-slot').forEach(btn => btn.addEventListener('click', () => {
+      shActiveBlank = +btn.dataset.bi; renderCloze();
+      document.getElementById('sh-cloze-input').focus();
+    }));
+    const done = Object.keys(shSolvedBlanks).length >= s.blanks.length;
+    document.getElementById('sh-cloze-label').textContent = done ? 'Verse Mastered!' : `Fill Blank #${shActiveBlank + 1}`;
+  }
+
+  document.getElementById('sh-cloze-check').addEventListener('click', checkClozeWord);
+  document.getElementById('sh-cloze-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') checkClozeWord(); });
+  function checkClozeWord() {
+    const s = SHLOKAS[shIdx];
+    const inp = document.getElementById('sh-cloze-input');
+    const val = normText(inp.value);
+    const target = normText(s.blanks[shActiveBlank] || '');
+    if (!target) return;
+    if (val === target || (target.length >= 5 && val.startsWith(target.slice(0, target.length - 1)) && Math.abs(val.length - target.length) <= 1)) {
+      shSolvedBlanks[shActiveBlank] = true;
+      inp.value = '';
+      playSound('lock');
+      markMastery('Samhita', true);
+      document.getElementById('sh-cloze-msg').textContent = 'Exact match!';
+      const next = s.blanks.findIndex((_, i) => !shSolvedBlanks[i]);
+      if (next === -1) {
+        state.shlokasDone++;
+        playSound('fanfare');
+        addXP(30, `${s.ref} mastered!`);
+        document.getElementById('sh-cloze-msg').textContent = 'Complete Shloka Locked! Pick another verse to continue.';
+      } else {
+        shActiveBlank = next;
+      }
+      renderCloze();
+    } else {
+      playSound('typo');
+      document.getElementById('sh-cloze-msg').textContent = `Try again — starts with "${s.blanks[shActiveBlank].slice(0, 3)}..." (${s.blanks[shActiveBlank].length} letters)`;
+      inp.classList.add('anim-shake'); setTimeout(() => inp.classList.remove('anim-shake'), 320);
+    }
+  }
+  document.getElementById('sh-cloze-hint').addEventListener('click', () => {
+    const s = SHLOKAS[shIdx];
+    const b = s.blanks[shActiveBlank];
+    if (b) document.getElementById('sh-cloze-msg').textContent = `Hint: "${b}" — ${s.words[Math.min(shActiveBlank, s.words.length - 1)][1]}`;
+  });
+
+  function renderScramble() {
+    const s = SHLOKAS[shIdx];
+    document.getElementById('sh-built-zone').innerHTML = shBuilt.map((p, i) => `
+      <button class="px-3 py-1.5 rounded-xl font-semibold text-xs border cursor-pointer" style="background:rgba(44,165,141,0.16); border-color:#2ca58d;" data-rem="${i}">${escHtml(p)}</button>
+    `).join('') || `<span class="text-xs text-[var(--muted-foreground)]">Tap padas below in order...</span>`;
+    const remaining = s.padas.filter(p => !shBuilt.includes(p));
+    document.getElementById('sh-bank-zone').innerHTML = shuffle(remaining).map(p => `
+      <button class="px-3 py-1.5 rounded-xl bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] text-xs font-semibold cursor-pointer" data-add="${escHtml(p)}">${escHtml(p)}</button>
+    `).join('');
+    document.querySelectorAll('[data-add]').forEach(b => b.addEventListener('click', () => {
+      const val = b.dataset.add;
+      const expect = s.padas[shBuilt.length];
+      if (val === expect) {
+        shBuilt.push(val); playSound('key');
+        document.getElementById('sh-scramble-msg').textContent = 'Correct pada!';
+        if (shBuilt.length === s.padas.length) {
+          playSound('fanfare'); state.shlokasDone++; markMastery('Samhita', true);
+          addXP(25, 'Shloka order mastered!');
+          document.getElementById('sh-scramble-msg').textContent = 'Perfect meter order!';
+        }
+        renderScramble();
+      } else {
+        playSound('typo');
+        document.getElementById('sh-scramble-msg').textContent = 'Wrong order — listen to the meaning!';
+        b.classList.add('anim-shake'); setTimeout(() => b.classList.remove('anim-shake'), 320);
+      }
+    }));
+    document.querySelectorAll('[data-rem]').forEach(b => b.addEventListener('click', () => {
+      shBuilt.splice(+b.dataset.rem, 1); renderScramble();
+    }));
+  }
+  document.getElementById('sh-scramble-reset').addEventListener('click', () => { shBuilt = []; document.getElementById('sh-scramble-msg').textContent = ''; renderScramble(); });
+
+  function renderChant(activeIdx) {
+    const s = SHLOKAS[shIdx];
+    document.getElementById('sh-chant-padas').innerHTML = s.padas.map((p, i) => `
+      <div class="p-3 rounded-xl border text-base serif-display font-semibold transition-all duration-300"
+        style="${i === activeIdx ? 'border-color:#d4a344; background:rgba(212,163,68,0.16); transform:scale(1.02);' : 'border-color:var(--border); background:var(--background); opacity:0.78;'}">
+        ${escHtml(p)}
+      </div>
+    `).join('');
+  }
+  document.getElementById('sh-chant-play').addEventListener('click', () => {
+    if (shChantTimer) { stopChant(); return; }
+    const s = SHLOKAS[shIdx];
+    let idx = 0;
+    const ms = +document.getElementById('sh-chant-bpm').value;
+    document.getElementById('sh-chant-play').textContent = '■ Stop Chant';
+    renderChant(idx); playSound('chant');
+    shChantTimer = setInterval(() => {
+      idx = (idx + 1) % s.padas.length;
+      renderChant(idx); playSound('chant');
+    }, ms);
+  });
+
+  /* =========================================================
+     7. CLINICAL VYADHI BOSS ARENA
+  ========================================================= */
+  let clIdx = 0, clStage = 0, clHP = 100;
+
+  function drawDoshaChart() {
+    const c = document.getElementById('dosha-canvas');
+    if (!c) return;
+    const ctx = c.getContext('2d');
+    const W = c.width, H = c.height;
+    ctx.clearRect(0, 0, W, H);
+    const caseData = CLINICAL_CASES[clIdx];
+    const d = caseData.doshas;
+    document.getElementById('dv-pct').textContent = d.v;
+    document.getElementById('dp-pct').textContent = d.p;
+    document.getElementById('dk-pct').textContent = d.k;
+
+    const isLight = document.documentElement.classList.contains('light');
+    const cx = W / 2, cy = 112, R = 74;
+    const pts = [
+      { ang: -Math.PI / 2, val: d.v, lbl: 'VATA', col: '#58b2dc' },
+      { ang: Math.PI / 6, val: d.p, lbl: 'PITTA', col: '#e06a3b' },
+      { ang: 5 * Math.PI / 6, val: d.k, lbl: 'KAPHA', col: '#45b384' }
+    ];
+
+    // Grid triangles
+    for (let ring = 0.33; ring <= 1.01; ring += 0.33) {
+      ctx.beginPath();
+      pts.forEach((p, i) => {
+        const x = cx + Math.cos(p.ang) * R * ring, y = cy + Math.sin(p.ang) * R * ring;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      });
+      ctx.closePath();
+      ctx.strokeStyle = isLight ? 'rgba(0,0,0,0.12)' : 'rgba(255,255,255,0.12)';
+      ctx.lineWidth = 1; ctx.stroke();
+    }
+
+    // Data polygon
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const ratio = Math.max(0.18, p.val / 72);
+      const x = cx + Math.cos(p.ang) * R * ratio, y = cy + Math.sin(p.ang) * R * ratio;
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(212,163,68,0.28)'; ctx.fill();
+    ctx.strokeStyle = '#d4a344'; ctx.lineWidth = 2.2; ctx.stroke();
+
+    // Vertices & Labels
+    ctx.font = '700 12px system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    pts.forEach(p => {
+      const lx = cx + Math.cos(p.ang) * (R + 22), ly = cy + Math.sin(p.ang) * (R + 20) + 4;
+      ctx.fillStyle = p.col;
+      ctx.fillText(p.lbl, lx, ly);
+      const ratio = Math.max(0.18, p.val / 72);
+      const dx = cx + Math.cos(p.ang) * R * ratio, dy = cy + Math.sin(p.ang) * R * ratio;
+      ctx.beginPath(); ctx.arc(dx, dy, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = p.col; ctx.fill();
+    });
+  }
+
+  function loadClinicalCase() {
+    clStage = 0; clHP = 100;
+    const c = CLINICAL_CASES[clIdx];
+    document.getElementById('cl-case-num').textContent = `${clIdx + 1}/${CLINICAL_CASES.length}`;
+    document.getElementById('cl-difficulty').textContent = c.diff;
+    document.getElementById('cl-patient-title').textContent = `Mystery Case #${clIdx + 1}`;
+    document.getElementById('cl-symptoms').textContent = c.symptoms;
+    document.getElementById('cl-exam').textContent = c.exam;
+    document.getElementById('cl-hp-bar').style.width = '100%';
+    document.getElementById('cl-hp-text').textContent = '100 / 100';
+    document.getElementById('cl-notes-list').innerHTML = '';
+    document.getElementById('cl-victory').classList.add('hidden');
+    document.getElementById('cl-question-area').classList.remove('hidden');
+    renderClinicalStep();
+    drawDoshaChart();
+  }
+
+  function renderClinicalStep() {
+    const c = CLINICAL_CASES[clIdx];
+    ['cl-st1','cl-st2','cl-st3'].forEach((id, i) => {
+      const el = document.getElementById(id);
+      if (i < clStage) { el.style.borderColor = '#2ca58d'; el.style.color = '#2ca58d'; el.style.background = 'rgba(44,165,141,0.12)'; }
+      else if (i === clStage) { el.style.borderColor = '#d4a344'; el.style.color = '#d4a344'; el.style.background = 'rgba(212,163,68,0.12)'; }
+      else { el.style.borderColor = 'var(--border)'; el.style.color = 'var(--muted-foreground)'; el.style.background = 'transparent'; }
+    });
+    const st = c.steps[clStage];
+    document.getElementById('cl-q-title').textContent = st.q;
+    document.getElementById('cl-options').innerHTML = st.opts.map((o, i) => `
+      <button class="cl-opt text-left p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] hover:border-[var(--primary)] text-xs sm:text-sm font-medium cursor-pointer transition" data-oi="${i}">${escHtml(o)}</button>
+    `).join('');
+    document.querySelectorAll('.cl-opt').forEach(btn => btn.addEventListener('click', () => {
+      const pick = +btn.dataset.oi;
+      if (pick === st.ans) {
+        clHP = Math.max(0, clHP - st.dmg);
+        document.getElementById('cl-hp-bar').style.width = `${clHP}%`;
+        document.getElementById('cl-hp-text').textContent = `${clHP} / 100`;
+        playSound('lock');
+        markMastery('Clinical', true);
+        const note = document.createElement('div');
+        note.className = 'p-2 rounded-lg border';
+        note.style.cssText = 'border-color:#2ca58d; background:rgba(44,165,141,0.08);';
+        note.textContent = `✓ Stage ${clStage + 1}: ${st.explain}`;
+        document.getElementById('cl-notes-list').appendChild(note);
+        clStage++;
+        if (clStage >= c.steps.length) {
+          playSound('fanfare'); state.casesWon++;
+          addXP(40, `${c.name} defeated!`);
+          document.getElementById('cl-patient-title').textContent = c.name;
+          document.getElementById('cl-question-area').classList.add('hidden');
+          document.getElementById('cl-victory-summary').textContent = c.summary;
+          document.getElementById('cl-victory').classList.remove('hidden');
+        } else renderClinicalStep();
+      } else {
+        playSound('typo');
+        markMastery('Clinical', false);
+        btn.style.borderColor = '#d9534f';
+        btn.classList.add('anim-shake'); setTimeout(() => btn.classList.remove('anim-shake'), 320);
+        toast('Incorrect differential — inspect the Dosha radar!', 'err');
+      }
+    }));
+  }
+  document.getElementById('cl-next-case').addEventListener('click', () => { clIdx = (clIdx + 1) % CLINICAL_CASES.length; loadClinicalCase(); });
+  document.getElementById('cl-victory-next').addEventListener('click', () => { clIdx = (clIdx + 1) % CLINICAL_CASES.length; loadClinicalCase(); });
+
+  /* =========================================================
+     8. SM-2 SPACED REPETITION ENGINE
+  ========================================================= */
+  let srsQueue = [], srsFlipped = false;
+
+  function renderSRS() {
+    const mode = document.getElementById('srs-filter').value;
+    const all = Object.values(state.srs);
+    if (mode === 'due') srsQueue = all.filter(c => c.due <= Date.now()).sort((a, b) => a.due - b.due);
+    else if (mode === 'weak') srsQueue = all.filter(c => c.ease < 2.4 || c.reps === 0).sort((a, b) => a.ease - b.ease);
+    else srsQueue = all.sort((a, b) => a.due - b.due);
+
+    document.getElementById('srs-counter').textContent = `${srsQueue.length} cards`;
+    const empty = document.getElementById('srs-empty');
+    const wrap = document.getElementById('srs-card-wrap');
+    const bar = document.getElementById('srs-rate-bar');
+    if (srsQueue.length === 0) {
+      empty.classList.remove('hidden'); wrap.classList.add('hidden'); bar.classList.add('hidden'); return;
+    }
+    empty.classList.add('hidden'); wrap.classList.remove('hidden');
+    srsFlipped = false;
+    document.getElementById('srs-card-inner').classList.remove('flipped');
+    bar.classList.add('hidden');
+
+    const c = srsQueue[0];
+    document.getElementById('srs-cat').textContent = c.cat;
+    document.getElementById('srs-interval').textContent = c.interval > 0 ? `Interval ${c.interval}d` : 'Needs recall';
+    document.getElementById('srs-front-q').textContent = c.q;
+    document.getElementById('srs-front-sub').textContent = c.sub;
+    document.getElementById('srs-back-a').textContent = c.a;
+    document.getElementById('srs-back-detail').textContent = c.detail;
+    document.getElementById('srs-back-hook').textContent = c.hook;
+    document.getElementById('srs-ease').textContent = `Ease ${c.ease.toFixed(2)}`;
+    document.getElementById('srs-lbl-hard').textContent = `${Math.max(1, Math.round((c.interval || 1) * 1.2))}d`;
+    document.getElementById('srs-lbl-good').textContent = `${c.reps === 0 ? 1 : c.reps === 1 ? 3 : Math.round(c.interval * c.ease)}d`;
+    document.getElementById('srs-lbl-easy').textContent = `${Math.max(4, Math.round((c.interval || 2) * c.ease * 1.3))}d`;
+  }
+
+  function flipSRS() {
+    if (!srsQueue.length) return;
+    srsFlipped = !srsFlipped;
+    document.getElementById('srs-card-inner').classList.toggle('flipped', srsFlipped);
+    document.getElementById('srs-rate-bar').classList.toggle('hidden', !srsFlipped);
+  }
+  document.getElementById('srs-card-wrap').addEventListener('click', flipSRS);
+  document.getElementById('srs-filter').addEventListener('change', renderSRS);
+
+  document.querySelectorAll('.srs-rate').forEach(btn => btn.addEventListener('click', () => {
+    if (!srsQueue.length) return;
+    const q = +btn.dataset.q;
+    const c = state.srs[srsQueue[0].id];
+    if (q < 3) {
+      c.reps = 0; c.interval = 0; c.due = Date.now() + 60000;
+      c.ease = Math.max(1.3, c.ease - 0.2);
+      markMastery(c.cat, false);
+      toast('Re-queued for 1 minute later!', 'info');
+    } else {
+      c.reps++;
+      if (q === 3) c.interval = Math.max(1, Math.round((c.interval || 1) * 1.2));
+      else if (q === 4) c.interval = c.reps === 1 ? 1 : c.reps === 2 ? 3 : Math.round(c.interval * c.ease);
+      else c.interval = Math.max(4, Math.round((c.interval || 2) * c.ease * 1.3));
+      c.ease = Math.max(1.3, c.ease + (0.1 - (5 - q) * (0.08 + (5 - q) * 0.02)));
+      c.due = Date.now() + c.interval * 86400000;
+      markMastery(c.cat, true);
+      addXP(10, `SM-2 locked (${c.interval}d)`);
+      playSound('lock');
+    }
+    saveState();
+    renderSRS();
+  }));
+
+  document.addEventListener('keydown', (e) => {
+    if (activeTab === 'srs' && e.code === 'Space' && !['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) {
+      e.preventDefault(); flipSRS();
+    }
+  });
+
+  /* =========================================================
+     9. SURVIVAL GUIDE & 10-MARK BLUEPRINTS
+  ========================================================= */
+  document.getElementById('survival-grid').innerHTML = SURVIVAL_TIPS.map(t => `
+    <div class="p-4 rounded-2xl bg-[var(--background)] border border-[var(--border)] space-y-2">
+      <div class="flex items-start justify-between gap-2">
+        <h3 class="serif-display font-bold text-sm sm:text-base">${escHtml(t.title)}</h3>
+        <span class="text-xs px-2 py-0.5 rounded-full border border-[var(--border)] shrink-0" style="color:${t.color};">${escHtml(t.tag)}</span>
+      </div>
+      <p class="text-xs text-[var(--muted-foreground)]"><strong>The Trap:</strong> ${escHtml(t.problem)}</p>
+      <p class="text-xs leading-relaxed"><strong style="color:#2ca58d;">The Fix:</strong> ${escHtml(t.fix)}</p>
+    </div>
+  `).join('');
+
+  const bpSel = document.getElementById('bp-select');
+  BLUEPRINTS.forEach((b, i) => {
+    const o = document.createElement('option'); o.value = i; o.textContent = b.label; bpSel.appendChild(o);
+  });
+  function renderBlueprint() {
+    const bp = BLUEPRINTS[+bpSel.value || 0];
+    document.getElementById('bp-content').innerHTML = bp.blocks.map(bl => `
+      <div class="p-3 rounded-xl bg-[var(--background)] border border-[var(--border)] space-y-1.5">
+        <div class="flex items-center justify-between text-xs">
+          <span class="font-bold mono-num px-1.5 py-0.5 rounded" style="background:rgba(212,163,68,0.18); color:#d4a344;">${bl.marks}</span>
+          <span class="font-semibold text-[var(--foreground)] text-right">${escHtml(bl.title)}</span>
+        </div>
+        <p class="text-xs text-[var(--muted-foreground)] leading-relaxed">${escHtml(bl.body)}</p>
+      </div>
+    `).join('');
+    document.getElementById('bp-diagram-tip').innerHTML = `<strong style="color:#2ca58d;">Scoring Diagram Tip:</strong> ${escHtml(bp.diagram)}`;
+  }
+  bpSel.addEventListener('change', renderBlueprint);
+  document.getElementById('bp-copy').addEventListener('click', () => {
+    const bp = BLUEPRINTS[+bpSel.value || 0];
+    const txt = `${bp.label}\n` + bp.blocks.map(b => `[${b.marks}] ${b.title}: ${b.body}`).join('\n') + `\nDiagram: ${bp.diagram}`;
+    navigator.clipboard?.writeText(txt).then(() => toast('10-Mark Blueprint copied!', 'success')).catch(() => toast('Copy ready inside card!', 'info'));
+  });
+
+  /* =========================================================
+     10. PROGRESS & ANALYTICS
+  ========================================================= */
+  function renderProgress() {
+    const r = getRank(state.xp);
+    document.getElementById('pr-rank').textContent = r.title;
+    document.getElementById('pr-level').textContent = `Level ${r.lv}`;
+    document.getElementById('pr-xp').textContent = state.xp;
+    document.getElementById('pr-wpm').textContent = state.bestWpm;
+    document.getElementById('pr-locked').textContent = state.lockedTotal;
+
+    const colors = { 'Rachana Sharir':'#e06a3b', 'Kriya Sharir':'#2ca58d', 'Dravyaguna':'#d4a344', 'Samhita':'#c4839e', 'Clinical':'#58b2dc', 'Marma Vigyan':'#ef4444' };
+    document.getElementById('pr-bars').innerHTML = Object.entries(state.mastery).map(([k, v]) => {
+      const total = v.ok + v.miss;
+      const pct = total ? Math.round((v.ok / total) * 100) : 0;
+      return `
+        <div class="space-y-1 text-xs">
+          <div class="flex justify-between">
+            <span class="font-semibold">${escHtml(k)}</span>
+            <span class="mono-num text-[var(--muted-foreground)]">${total ? `${pct}% (${v.ok}/${total})` : 'Not practiced'}</span>
+          </div>
+          <div class="h-2.5 rounded-full bg-[var(--background)] border border-[var(--border)] overflow-hidden">
+            <div class="h-full rounded-full transition-all duration-500" style="width:${pct}%; background:${colors[k] || '#2ca58d'};"></div>
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    document.getElementById('pr-badges').innerHTML = BADGES.map(b => {
+      const won = b.check(state);
+      return `
+        <div class="p-2.5 rounded-xl border ${won ? '' : 'opacity-45'}" style="border-color:${won ? '#d4a344' : 'var(--border)'}; background:${won ? 'rgba(212,163,68,0.1)' : 'var(--background)'};">
+          <div class="font-bold">${won ? '★' : '○'} ${escHtml(b.name)}</div>
+          <div class="text-xs text-[var(--muted-foreground)] mt-0.5">${escHtml(b.desc)}</div>
+        </div>
+      `;
+    }).join('');
+  }
+
+  document.getElementById('pr-export').addEventListener('click', () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = 'vaidyaquest-backup.json'; a.click();
+    toast('Backup downloaded!', 'success');
+  });
+  document.getElementById('pr-import').addEventListener('change', (e) => {
+    const file = e.target.files?.[0]; if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try { state = { ...defaultState(), ...JSON.parse(reader.result) }; saveState(); renderProgress(); toast('Progress restored!', 'success'); }
+      catch { toast('Invalid backup JSON', 'err'); }
+    };
+    reader.readAsText(file);
+  });
+  document.getElementById('pr-reset').addEventListener('click', () => {
+    if (!confirm('Reset all VaidyaQuest XP, streaks, and SM-2 schedule?')) return;
+    localStorage.removeItem(STORAGE_KEY);
+    state = defaultState(); seedStarterSRS(); combo = 1;
+    loadModel('cell'); renderProgress(); toast('Progress reset!', 'info');
+  });
+
+  // Theme change redraw hook
+  window.addEventListener('themechange', () => {
+    if (activeTab === 'clinic') drawDoshaChart();
+  });
+
+  /* =========================================================
+     11. BOOT
+  ========================================================= */
+  const themeBtn = document.getElementById('btn-theme-toggle');
+  if (themeBtn) themeBtn.addEventListener('click', () => {
+    document.documentElement.classList.toggle('light');
+    window.dispatchEvent(new Event('themechange'));
+  });
+  seedStarterSRS();
+  updateHUD();
+  syncPomo();
+  resize3D();
+  loadModel('cell');
+  loadDravyaCase();
+  loadShloka();
+  loadClinicalCase();
+  renderBlueprint();
+  requestAnimationFrame(render3DFrame);
+})();
+</script>
+</body>
+</html>
