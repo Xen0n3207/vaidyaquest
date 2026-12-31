@@ -19,15 +19,30 @@ export function loadPrefs() {
       prof: NCISM_SYLLABUS[raw.prof] ? raw.prof : '1st',
       subject: typeof raw.subject === 'string' ? raw.subject : 'all',
       examDate: typeof raw.examDate === 'string' ? raw.examDate : '',
-      lastDoneDate: typeof raw.lastDoneDate === 'string' ? raw.lastDoneDate : ''
+      lastDoneDate: typeof raw.lastDoneDate === 'string' ? raw.lastDoneDate : '',
+      history: Array.isArray(raw.history) ? raw.history.filter(x => typeof x === 'string').slice(-30) : []
     };
   } catch {
-    return { prof: '1st', subject: 'all', examDate: '', lastDoneDate: '' };
+    return { prof: '1st', subject: 'all', examDate: '', lastDoneDate: '', history: [] };
   }
 }
 
 export function savePrefs(p) {
   try { localStorage.setItem(PREF_KEY, JSON.stringify(p)); } catch {}
+}
+
+function renderWeekStripHtml(history, now = new Date()) {
+  const doneSet = new Set(history || []);
+  const todayKey = localDateKey(now);
+  const letters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+  const cells = [];
+  for (let offset = 6; offset >= 0; offset--) {
+    const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
+    const key = localDateKey(d);
+    const cls = `week-dot${doneSet.has(key) ? ' done' : ''}${key === todayKey ? ' today' : ''}`;
+    cells.push(`<div class="week-cell" title="${key}"><span class="${cls}"></span><span>${letters[d.getDay()]}</span></div>`);
+  }
+  return `<div class="week-strip" aria-label="Last 7 days study rhythm">${cells.join('')}</div>`;
 }
 
 export function renderTodayMarkup() {
@@ -38,6 +53,7 @@ export function renderTodayMarkup() {
         <p class="today-kicker" id="td-kicker">Today · 10 Minutes</p>
         <h2 class="today-title" id="td-title">Ready for today’s plan?</h2>
         <div class="today-plan-meta" id="td-meta"></div>
+        <div id="td-week-strip"></div>
         <div style="display:flex; flex-wrap:wrap; gap:10px; align-items:center;">
           <button class="btn btn-primary" id="td-start" style="padding:13px 26px; font-size:15px; border-radius:999px;">Start Today’s 10 min</button>
           <button class="btn" id="td-challenge-btn" style="border-radius:999px;">Class Challenge (10 Q)</button>
@@ -70,7 +86,8 @@ export function renderTodayMarkup() {
       <div class="today-hero hidden" id="td-done" style="text-align:center;">
         <p class="today-kicker">Done for today</p>
         <div class="done-streak" id="td-done-streak">1d</div>
-        <div style="font-size:13px; color:var(--ink-3); margin-bottom:18px;" id="td-done-sub">Daily streak · Screenshot this for your class check-in</div>
+        <div style="font-size:13px; color:var(--ink-3); margin-bottom:14px;" id="td-done-sub">Daily streak · Screenshot this for your class check-in</div>
+        <div id="td-done-week"></div>
         <div style="display:flex; flex-wrap:wrap; gap:10px; justify-content:center;">
           <button class="btn btn-primary" id="td-share-challenge" style="border-radius:999px;">Copy Class Challenge Link</button>
           <button class="btn" id="td-back-home" style="border-radius:999px;">Back to Today</button>
@@ -142,6 +159,8 @@ export function initTodayController({ getState, onStateChange, toast, openReport
     if (days !== null) chips.push(`<span class="today-plan-chip" style="color:var(--gold);">${days >= 0 ? `${days}d to exam` : 'Exam passed'}</span>`);
     if (weakest) chips.push(`<span class="today-plan-chip">Weakest: ${esc(weakest.subject)}${weakest.pct !== null ? ` (${weakest.pct}%)` : ''}</span>`);
     document.getElementById('td-meta').innerHTML = chips.join('');
+    const weekEl = document.getElementById('td-week-strip');
+    if (weekEl) weekEl.innerHTML = renderWeekStripHtml(prefs.history);
     document.getElementById('td-start').textContent = doneToday ? 'Do another quick round' : 'Start Today’s 10 min';
 
     // One simple progress measure per subject
@@ -207,7 +226,9 @@ export function initTodayController({ getState, onStateChange, toast, openReport
       tag.textContent = `${p.freq} · ${p.marks}`;
       tag.className = `freq-tag ${p.freq === 'Very High' ? 'vh' : ''}`;
       document.getElementById('td-q').textContent = p.q;
-      document.getElementById('td-opts').innerHTML = p.opts.map((o, i) => `<button class="opt-tile" data-tdi="${i}">${esc(o)}</button>`).join('');
+      document.getElementById('td-opts').innerHTML = p.opts.map((o, i) =>
+        `<button class="opt-tile" data-tdi="${i}"><span class="opt-key">${i + 1}</span><span>${esc(o)}</span></button>`
+      ).join('');
       document.querySelectorAll('#td-opts .opt-tile').forEach(btn => btn.addEventListener('click', () => {
         const pick = +btn.dataset.tdi;
         const ok = pick === p.ans;
@@ -224,6 +245,7 @@ export function initTodayController({ getState, onStateChange, toast, openReport
         document.getElementById('td-model').textContent = p.modelAnswer;
         document.getElementById('td-src').textContent = `Source: ${p.source}`;
         document.getElementById('td-ans-box').classList.remove('hidden');
+        document.getElementById('td-next').classList.remove('hidden');
         document.getElementById('td-foot').classList.add('hidden');
       }));
     } else {
@@ -259,7 +281,11 @@ export function initTodayController({ getState, onStateChange, toast, openReport
 
   function finishSession() {
     const st = getState();
-    prefs.lastDoneDate = localDateKey();
+    const todayKey = localDateKey();
+    prefs.lastDoneDate = todayKey;
+    const hist = Array.isArray(prefs.history) ? prefs.history : [];
+    if (!hist.includes(todayKey)) hist.push(todayKey);
+    prefs.history = hist.slice(-30);
     savePrefs(prefs);
     playSfx('fanfare');
     showPane('done');
@@ -267,6 +293,8 @@ export function initTodayController({ getState, onStateChange, toast, openReport
     document.getElementById('td-done-sub').textContent = isChallenge
       ? `Class Challenge: ${sessionCorrect}/${sessionItems.length} correct · Share your link to compare`
       : `${sessionCorrect}/${sessionItems.length} right today · Streak saved (screenshot for check-in)`;
+    const doneWeek = document.getElementById('td-done-week');
+    if (doneWeek) doneWeek.innerHTML = renderWeekStripHtml(prefs.history);
     renderHome();
   }
 
@@ -290,6 +318,27 @@ export function initTodayController({ getState, onStateChange, toast, openReport
   document.getElementById('td-share-challenge').addEventListener('click', copyChallengeLink);
   document.getElementById('td-report').addEventListener('click', () => { const m = currentReportMeta(); if (m) openReport(m); });
   document.getElementById('td-report-pre').addEventListener('click', () => { const m = currentReportMeta(); if (m) openReport(m); });
+
+  document.addEventListener('keydown', (e) => {
+    if (['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+    const viewToday = document.getElementById('view-today');
+    const sess = document.getElementById('td-session');
+    if (!viewToday || viewToday.classList.contains('hidden') || !sess || sess.classList.contains('hidden')) return;
+    if (['1', '2', '3', '4'].includes(e.key)) {
+      const btn = document.querySelector(`#td-opts [data-tdi="${Number(e.key) - 1}"]`);
+      if (btn && !btn.disabled) { e.preventDefault(); btn.click(); }
+    } else if (e.key === 'Enter' || e.code === 'Space') {
+      const revealBtn = document.getElementById('td-reveal-card');
+      const nextBtn = document.getElementById('td-next');
+      if (revealBtn) { e.preventDefault(); revealBtn.click(); }
+      else if (nextBtn && !document.getElementById('td-ans-box').classList.contains('hidden') && !nextBtn.classList.contains('hidden')) {
+        e.preventDefault(); nextBtn.click();
+      }
+    } else if (e.key.toLowerCase() === 'r') {
+      const m = currentReportMeta();
+      if (m) openReport(m);
+    }
+  });
 
   renderHome();
 

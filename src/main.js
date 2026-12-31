@@ -623,6 +623,13 @@ document.querySelector('#app').innerHTML = `
   </div>
 </div>
 
+<nav class="mobile-tabbar" aria-label="Mobile Navigation">
+  <button class="mob-tab active" data-tab="today"><i data-lucide="home"></i><span>Today</span></button>
+  <button class="mob-tab" data-tab="atlas"><i data-lucide="bone"></i><span>Atlas</span></button>
+  <button class="mob-tab" data-tab="practice"><i data-lucide="zap"></i><span>Practice</span></button>
+  <button class="mob-tab" data-tab="review"><i data-lucide="book-open"></i><span>Review</span><span class="mob-badge zero" id="mob-due">0</span></button>
+</nav>
+
 <div id="toast-box"></div>
 `;
 
@@ -661,6 +668,8 @@ function syncHUD() {
   if (pill) pill.textContent = `${state.streak}d streak`;
   const due = Object.values(state.cards).filter(c => new Date(c.fsrs.due) <= new Date()).length;
   document.getElementById('hud-due').textContent = due;
+  const mobDue = document.getElementById('mob-due');
+  if (mobDue) { mobDue.textContent = due; mobDue.classList.toggle('zero', due === 0); }
 }
 
 // Report-a-mistake modal controller
@@ -704,7 +713,7 @@ let curTab = 'today';
 let curPracticeTab = 'chain';
 const PRACTICE_VIEWS = ['chain', 'herbs', 'verses', 'blitz'];
 
-document.querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+document.querySelectorAll('.seg-btn, .mob-tab').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
 document.querySelectorAll('#practice-subnav button').forEach(b => b.addEventListener('click', () => {
   curPracticeTab = b.dataset.ptab;
   switchTab('practice');
@@ -718,7 +727,7 @@ function switchTab(id) {
   curTab = id;
   if (id !== 'practice' || curPracticeTab !== 'verses') stopBeatUI();
 
-  document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
+  document.querySelectorAll('.seg-btn, .mob-tab').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
   document.getElementById('practice-subnav-wrap').classList.toggle('hidden', id !== 'practice');
   document.querySelectorAll('#practice-subnav button').forEach(b => b.classList.toggle('active', b.dataset.ptab === curPracticeTab));
 
