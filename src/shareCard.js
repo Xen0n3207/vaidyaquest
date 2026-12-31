@@ -85,7 +85,7 @@ export function drawShareCardCanvas(canvas, { dayNum, chainTitle, domain, status
   const stats = [
     { label: 'SCORE', val: `${cleanCount}/5`, col: '#2bb68d' },
     { label: 'TIME', val: `${seconds}s`, col: '#f5f5f7' },
-    { label: 'PASS RING', val: `${passPct}%`, col: '#d9b56c' }
+    { label: 'READINESS', val: `${passPct}%`, col: '#d9b56c' }
   ];
   stats.forEach((s, idx) => {
     const cx = 175 + idx * 185;

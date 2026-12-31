@@ -10,11 +10,11 @@ import {
 } from './data/bamsData.js';
 import { CHAINS, getDailyChainIndex, getDailyNumber } from './data/chains.js';
 import { buildShareText, drawShareCardCanvas, downloadCanvasPng } from './shareCard.js';
-import { Anatomy3DEngine } from './anatomy3d.js';
 import { playSfx, setSound, startBeat, stopBeat, speak } from './audio.js';
 import {
-  loadState, saveState, defaultState, queueCard, reviewCard,
-  previewIntervals, getRank, RANKS, BADGES, calcPassProb, celebrate, normText
+  loadState, saveState, reviewCard, recordAnswer, validateBackupState,
+  previewIntervals, getRank, BADGES, calcReadiness, localDateKey, isConsecutiveLocalDay,
+  celebrate, normText
 } from './fsrsStore.js';
 
 let state = loadState();
@@ -77,7 +77,7 @@ document.querySelector('#app').innerHTML = `
 
     <div class="header-right">
       <button class="kbd-hint" id="btn-spotlight" title="Quick Jump (Cmd/Ctrl+K)"><i data-lucide="search" style="width:12px;height:12px;"></i><span>⌘K</span></button>
-      <button class="ring-pill" id="btn-pass-ring" title="Pass readiness — tap to view progress">
+      <button class="ring-pill" id="btn-pass-ring" title="Readiness = syllabus coverage × recall accuracy × freshness">
         <svg width="20" height="20" viewBox="0 0 24 24">
           <circle cx="12" cy="12" r="9" fill="none" stroke="var(--hairline-strong)" stroke-width="2.6"/>
           <circle id="ring-arc" cx="12" cy="12" r="9" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round"
@@ -623,33 +623,27 @@ function toast(msg) {
 }
 
 function addXP(amt, reason) {
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDateKey();
   if (state.lastStudyDate !== today) {
-    const y = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    state.streak = state.lastStudyDate === y ? state.streak + 1 : 1;
+    state.streak = isConsecutiveLocalDay(state.lastStudyDate) ? state.streak + 1 : 1;
     state.lastStudyDate = today;
   }
   const prevLv = getRank(state.xp).lv;
-  const prevPass = calcPassProb(state);
+  const prevReady = calcReadiness(state);
   state.xp += amt;
   const newLv = getRank(state.xp).lv;
-  const newPass = calcPassProb(state);
+  const newReady = calcReadiness(state);
   if (reason) toast(reason);
   if (newLv > prevLv) { playSfx('fanfare'); celebrate(true); toast(`New Rank · ${getRank(state.xp).title}`); }
-  if (prevPass < 40 && newPass >= 40) { celebrate(true); toast('Pass Shield Unlocked (40%+)'); }
+  if (prevReady < 40 && newReady >= 40) { celebrate(true); toast('Exam Ready (40%+)'); }
   saveState(state); syncHUD();
 }
 
-function syncMastery(cat, ok) {
-  if (!state.mastery[cat]) state.mastery[cat] = { ok: 0, miss: 0 };
-  ok ? state.mastery[cat].ok++ : state.mastery[cat].miss++;
-}
-
 function syncHUD() {
-  const pass = calcPassProb(state);
-  document.getElementById('hud-pass').textContent = `${pass}%`;
+  const ready = calcReadiness(state);
+  document.getElementById('hud-pass').textContent = `${ready}%`;
   const circ = 56.55;
-  document.getElementById('ring-arc').setAttribute('stroke-dashoffset', String(circ - (circ * pass) / 100));
+  document.getElementById('ring-arc').setAttribute('stroke-dashoffset', String(circ - (circ * ready) / 100));
   const due = Object.values(state.cards).filter(c => new Date(c.fsrs.due) <= new Date()).length;
   document.getElementById('hud-due').textContent = due;
 }
@@ -716,43 +710,53 @@ const layerBox = document.getElementById('layer-switches');
 layerBox.innerHTML = Object.entries({ skin:'Skin', muscles:'Muscles', skeleton:'Skeleton', organs:'Organs', vessels:'Vessels', nerves:'Nerves' })
   .map(([k, lbl]) => `<div class="switch-row"><span>${lbl}</span><button class="ios-switch ${layerState[k] ? 'on' : ''}" role="switch" aria-checked="${layerState[k] ? 'true' : 'false'}" data-layer="${k}" aria-label="${lbl}"></button></div>`).join('');
 
-const engine3d = new Anatomy3DEngine(
-  document.getElementById('stage-shell'),
-  document.getElementById('three-overlay'),
-  {
-    onProgress: (pct) => {
-      if (pct < 0) { document.getElementById('glb-status').textContent = 'Unable to load 3D model'; return; }
-      document.getElementById('glb-bar').style.width = `${Math.max(12, pct)}%`;
-      document.getElementById('glb-status').textContent = `Preparing 3D Anatomy… ${pct}%`;
-    },
-    onLoaded: () => {
-      engine3d.setTheme(isLight);
-      document.getElementById('glb-loader').classList.add('hidden');
-      syncLab();
-    },
-    onSelect: (key, meta) => {
-      const m = ANATOMY_CURRICULUM.find(x => x.key === key);
-      if (m) {
-        if (labMode === 'explore') {
-          let idx = labPool.findIndex(x => x.key === key);
-          if (idx < 0) { labPool.unshift(m); idx = 0; }
-          labIdx = idx; syncLab();
-        } else {
-          showReveal(m, false);
-          toast(`${m.name}`);
+let engine3d = null;
+import('./anatomy3d.js').then(({ Anatomy3DEngine }) => {
+  engine3d = new Anatomy3DEngine(
+    document.getElementById('stage-shell'),
+    document.getElementById('three-overlay'),
+    {
+      onProgress: (pct) => {
+        if (pct < 0) { document.getElementById('glb-status').textContent = 'Unable to load 3D model'; return; }
+        document.getElementById('glb-bar').style.width = `${Math.max(12, pct)}%`;
+        document.getElementById('glb-status').textContent = `Preparing 3D Anatomy… ${pct}%`;
+      },
+      onLoaded: () => {
+        engine3d.setTheme(isLight);
+        engine3d.setPaused(curTab !== 'atlas');
+        document.getElementById('glb-loader').classList.add('hidden');
+        syncLab();
+      },
+      onSelect: (key, meta) => {
+        const m = ANATOMY_CURRICULUM.find(x => x.key === key);
+        if (m) {
+          if (labMode === 'explore') {
+            let idx = labPool.findIndex(x => x.key === key);
+            if (idx < 0) { labPool.unshift(m); idx = 0; }
+            labIdx = idx; syncLab();
+          } else if (key === curPart().key) {
+            toast('That is your active target — type its name');
+          } else {
+            showReveal(m, false);
+            toast(`${m.name}`);
+          }
+        } else if (meta && (labMode === 'explore' || key !== curPart().key)) {
+          toast(meta.label);
         }
-      } else if (meta) toast(meta.label);
-    },
-    onMarmaClick: (mp) => {
-      playSfx('key');
-      document.getElementById('lab-reveal').classList.remove('hidden');
-      document.getElementById('rev-head').textContent = `${mp.name} Marma`;
-      document.getElementById('rev-ayu').textContent = `${mp.type} · ${mp.struct} (${mp.size})`;
-      document.getElementById('rev-trap').textContent = mp.note;
-      document.getElementById('rev-hook-wrap').classList.add('hidden');
+      },
+      onMarmaClick: (mp) => {
+        playSfx('key');
+        document.getElementById('lab-reveal').classList.remove('hidden');
+        document.getElementById('rev-head').textContent = `${mp.name} Marma`;
+        document.getElementById('rev-ayu').textContent = `${mp.type} · ${mp.struct} (${mp.size})`;
+        document.getElementById('rev-trap').textContent = mp.note;
+        document.getElementById('rev-hook-wrap').classList.add('hidden');
+      }
     }
-  }
-);
+  );
+}).catch(() => {
+  document.getElementById('glb-status').textContent = 'Failed to initialize 3D engine';
+});
 
 function showReveal(part, showHook = true) {
   document.getElementById('lab-reveal').classList.remove('hidden');
@@ -790,18 +794,18 @@ function syncLab() {
 
   if (isExp) {
     document.getElementById('lab-title').textContent = `${part.name} · ${part.sanskrit}`;
-    engine3d.setTargetBadge(`${part.name}`, true);
+    engine3d?.setTargetBadge(`${part.name}`, true);
     showReveal(part, true);
   } else {
     document.getElementById('lab-title').textContent = labMode === 'bilingual'
       ? `Match ${labLang === 'modern' ? part.name : part.sanskrit}`
       : 'Identify the highlight';
-    engine3d.setTargetBadge(labMode === 'bilingual' ? (labLang === 'modern' ? part.name : part.sanskrit) : `#${labIdx + 1}`, true);
+    engine3d?.setTargetBadge(labMode === 'bilingual' ? (labLang === 'modern' ? part.name : part.sanskrit) : `#${labIdx + 1}`, true);
     document.getElementById('lab-reveal').classList.toggle('hidden', labHint === 0);
     if (labHint > 0) showReveal(part, true);
     renderSlots('lab-slots', ans, '', labHint);
   }
-  engine3d.highlight(part.key, true);
+  engine3d?.highlight(part.key, true);
 }
 
 document.getElementById('lab-input').addEventListener('input', (e) => {
@@ -819,19 +823,35 @@ document.getElementById('lab-input').addEventListener('input', (e) => {
   if (normText(val) === normText(ans) || (ans.includes('/') && ans.split('/').some(a => normText(val) === normText(a)))) {
     const secs = Math.max(0.6, (performance.now() - (labT0 || performance.now() - 1000)) / 1000);
     const wpm = Math.min(140, Math.round((ans.length / 5) / (secs / 60)));
-    if (wpm > state.bestWpm) state.bestWpm = wpm;
-    labCombo = Math.min(5, labCombo + 1);
+    const usedHint = labHint > 0;
+    const revealedMost = labHint >= Math.ceil(ans.length * 0.6);
+    if (!usedHint && wpm > state.bestWpm) state.bestWpm = wpm;
+    labCombo = usedHint ? 1 : Math.min(5, labCombo + 1);
     if (labCombo > state.maxCombo) state.maxCombo = labCombo;
-    state.lockedTotal++;
-    syncMastery('Rachana Sharir', true);
-    queueCard(state, { id:`anat:${part.key}`, cat:'Rachana Sharir', q:`${part.name} (${part.sanskrit}) — link & trap?`, sub:'Atlas Recall', a:`${part.name} · ${part.sanskrit}`, detail:part.clue, hook:part.trap }, false);
+    if (!usedHint) state.lockedTotal++;
+
+    recordAnswer(
+      state,
+      `anat:${part.key}`,
+      true,
+      { id:`anat:${part.key}`, cat:'Rachana Sharir', q:`${part.name} (${part.sanskrit}) — link & trap?`, sub:'Atlas Recall', a:`${part.name} · ${part.sanskrit}`, detail:part.clue, hook:part.trap },
+      { hinted: usedHint }
+    );
     document.getElementById('lab-stats').textContent = `${acc}% acc · ${wpm} wpm`;
-    playSfx(labCombo >= 3 ? 'crit' : 'lock');
-    if (labCombo === 5) celebrate(false);
+    playSfx(!usedHint && labCombo >= 3 ? 'crit' : 'lock');
+    if (!usedHint && labCombo === 5) celebrate(false);
     const fc = document.getElementById('focus-card');
     fc.classList.remove('lock-flash'); void fc.offsetWidth; fc.classList.add('lock-flash');
     showReveal(part, true);
-    addXP(14 + labCombo * 3, `${part.name}`);
+
+    if (revealedMost) {
+      saveState(state); syncHUD();
+      toast(`${part.name} (practiced with hints — 0 XP)`);
+    } else if (usedHint) {
+      addXP(4, `${part.name} (hinted)`);
+    } else {
+      addXP(14 + labCombo * 3, `${part.name}`);
+    }
     labHint = 0; labIdx = (labIdx + 1) % labPool.length;
     setTimeout(syncLab, 420);
   } else {
@@ -847,8 +867,13 @@ document.getElementById('lab-hint').addEventListener('click', () => {
   document.getElementById('lab-input').focus();
 });
 document.getElementById('lab-skip').addEventListener('click', () => {
-  const p = curPart(); labCombo = 1; syncMastery('Rachana Sharir', false);
-  queueCard(state, { id:`anat:${p.key}`, cat:'Rachana Sharir', q:`Identify ${p.name} (${p.sanskrit})`, sub:'Skipped', a:`${p.name} · ${p.sanskrit}`, detail:p.clue, hook:p.trap }, true);
+  const p = curPart(); labCombo = 1;
+  recordAnswer(
+    state,
+    `anat:${p.key}`,
+    false,
+    { id:`anat:${p.key}`, cat:'Rachana Sharir', q:`Identify ${p.name} (${p.sanskrit})`, sub:'Skipped', a:`${p.name} · ${p.sanskrit}`, detail:p.clue, hook:p.trap }
+  );
   saveState(state); syncHUD(); showReveal(p, true);
   labHint = 0; labIdx = (labIdx + 1) % labPool.length; setTimeout(syncLab, 300);
 });
@@ -871,7 +896,7 @@ document.getElementById('lab-lang').addEventListener('change', (e) => { labLang 
 document.querySelectorAll('.stage-dock [data-preset]').forEach(btn => btn.addEventListener('click', () => {
   document.querySelectorAll('.stage-dock [data-preset]').forEach(x => x.classList.remove('active'));
   btn.classList.add('active');
-  engine3d.setPreset(btn.dataset.preset);
+  engine3d?.setPreset(btn.dataset.preset);
 }));
 const layersPop = document.getElementById('layers-popover');
 document.getElementById('btn-layers-pop').addEventListener('click', (e) => { e.stopPropagation(); layersPop.classList.toggle('hidden'); });
@@ -879,11 +904,11 @@ document.addEventListener('click', (e) => { if (!layersPop.contains(e.target) &&
 layerBox.querySelectorAll('[data-layer]').forEach(sw => sw.addEventListener('click', () => {
   const on = sw.classList.toggle('on');
   sw.setAttribute('aria-checked', String(on));
-  engine3d.setSystemVisible(sw.dataset.layer, on);
+  engine3d?.setSystemVisible(sw.dataset.layer, on);
 }));
-document.getElementById('sw-marma').addEventListener('click', (e) => { const on = e.currentTarget.classList.toggle('on'); e.currentTarget.setAttribute('aria-checked', String(on)); engine3d.setShowMarma(on); });
-document.getElementById('sw-xray').addEventListener('click', (e) => { const on = e.currentTarget.classList.toggle('on'); e.currentTarget.setAttribute('aria-checked', String(on)); engine3d.setXrayDim(on); });
-document.getElementById('sw-orbit').addEventListener('click', (e) => { const on = e.currentTarget.classList.toggle('on'); e.currentTarget.setAttribute('aria-checked', String(on)); engine3d.setAutoOrbit(on); });
+document.getElementById('sw-marma').addEventListener('click', (e) => { const on = e.currentTarget.classList.toggle('on'); e.currentTarget.setAttribute('aria-checked', String(on)); engine3d?.setShowMarma(on); });
+document.getElementById('sw-xray').addEventListener('click', (e) => { const on = e.currentTarget.classList.toggle('on'); e.currentTarget.setAttribute('aria-checked', String(on)); engine3d?.setXrayDim(on); });
+document.getElementById('sw-orbit').addEventListener('click', (e) => { const on = e.currentTarget.classList.toggle('on'); e.currentTarget.setAttribute('aria-checked', String(on)); engine3d?.setAutoOrbit(on); });
 
 /* =========================================================
    2. HERBS (WALLET SWIPE · LATIN · LIBRARY)
@@ -930,13 +955,16 @@ function swipe(yes) {
   const card = document.getElementById('wallet-card');
   card.style.transform = `translateX(${yes ? 240 : -240}px) rotate(${yes ? 12 : -12}deg)`;
   card.style.opacity = '0';
+  const herbMeta = { id:`herb:${h.id}`, cat:'Dravyaguna', q:`${h.name} (${h.latin}) — Virya & Vipaka?`, sub:'Dravyaguna', a:`${h.virya} · ${h.vipaka}`, detail:h.karma, hook:h.bio };
   if (ok) {
-    state.swipesOk++; syncMastery('Dravyaguna', true); playSfx('swipeRight');
+    state.swipesOk++;
+    recordAnswer(state, herbMeta.id, true, herbMeta);
+    playSfx('swipeRight');
     document.getElementById('hc-msg').textContent = match ? `Matched · ${h.name}` : `Smart pass · ${h.name}`;
     addXP(12);
   } else {
-    syncMastery('Dravyaguna', false); playSfx('swipeLeft');
-    queueCard(state, { id:`herb:${h.id}`, cat:'Dravyaguna', q:`${h.name} (${h.latin}) — Virya & Vipaka?`, sub:'Dravyaguna', a:`${h.virya} · ${h.vipaka}`, detail:h.karma, hook:h.bio }, true);
+    recordAnswer(state, herbMeta.id, false, herbMeta);
+    playSfx('swipeLeft');
     document.getElementById('hc-msg').textContent = `Queued for review · ${h.name} (${h.virya})`;
     saveState(state); syncHUD();
   }
@@ -1058,7 +1086,8 @@ function checkCloze() {
   const s = SHLOKAS[vIdx], val = normText(document.getElementById('v-cloze-in').value), tgt = normText(s.blanks[vAct] || '');
   if (!tgt) return;
   if (val === tgt || (tgt.length >= 5 && val.startsWith(tgt.slice(0, tgt.length - 1)) && Math.abs(val.length - tgt.length) <= 1)) {
-    vSolved[vAct] = true; document.getElementById('v-cloze-in').value = ''; playSfx('lock'); syncMastery('Samhita', true);
+    vSolved[vAct] = true; document.getElementById('v-cloze-in').value = ''; playSfx('lock');
+    recordAnswer(state, `shloka:${s.id}`, true, { id:`shloka:${s.id}`, cat:'Samhita', q:`Complete ${s.ref}: ${s.padas[0]}…`, sub:s.tag, a:s.padas.join(' | '), detail:s.meaning, hook:s.hook });
     const nxt = s.blanks.findIndex((_, i) => !vSolved[i]);
     if (nxt === -1) { state.shlokasDone++; celebrate(true); addXP(30, `${s.ref} mastered`); document.getElementById('v-cloze-msg').textContent = 'Verse locked.'; }
     else { vAct = nxt; document.getElementById('v-cloze-msg').textContent = 'Locked.'; }
@@ -1123,16 +1152,19 @@ function renderBZ() {
   document.querySelectorAll('#bz-opts .opt-tile').forEach(btn => btn.addEventListener('click', () => {
     const pick = +btn.dataset.oi;
     document.querySelectorAll('#bz-opts .opt-tile').forEach(x => x.disabled = true);
+    const qMeta = { id:`bz:${q.q.slice(0,22)}`, cat:'Clinical', q:q.q, sub:'Exam Trap', a:q.opts[q.ans], detail:q.why, hook:'Classic NCISM trap' };
     if (pick === q.ans) {
       btn.classList.add('ok'); bzStreak++; const m = Math.min(4, 1 + Math.floor(bzStreak / 2));
       bzScore += 10 * m; playSfx(bzStreak >= 3 ? 'crit' : 'lock');
+      recordAnswer(state, qMeta.id, true, qMeta);
       document.getElementById('bz-why').textContent = `+${10 * m} · ${q.why}`;
     } else {
       btn.classList.add('bad'); bzStreak = 0; bzLives--;
       document.querySelector(`#bz-opts [data-oi="${q.ans}"]`).classList.add('ok'); playSfx('typo');
       document.getElementById('bz-why').textContent = q.why;
-      queueCard(state, { id:`bz:${q.q.slice(0,22)}`, cat:'Clinical', q:q.q, sub:'Exam Trap', a:q.opts[q.ans], detail:q.why, hook:'Classic NCISM trap' }, true);
+      recordAnswer(state, qMeta.id, false, qMeta);
     }
+    saveState(state); syncHUD();
     document.getElementById('bz-score').textContent = `${bzScore} pts`;
     document.getElementById('bz-lives').textContent = '●'.repeat(Math.max(0, bzLives)) + '○'.repeat(Math.max(0, 3 - bzLives));
     setTimeout(() => { if (bzLives <= 0) endBZ('Out of lives'); else { bzIdx++; renderBZ(); } }, 1050);
@@ -1153,7 +1185,7 @@ function endBZ(msg) {
   document.getElementById('bz-again').addEventListener('click', startBlitz);
 }
 
-let clIdx = 0, clStage = 0, clHP = 100;
+let clIdx = 0, clStage = 0, clHP = 100, clHadMiss = false;
 function drawDoshaTri() {
   const cv = document.getElementById('dosha-tri'); if (!cv) return;
   const ctx = cv.getContext('2d'), W = cv.width, H = cv.height;
@@ -1172,7 +1204,7 @@ function drawDoshaTri() {
   pts.forEach(p => ctx.fillText(p.l, cx+Math.cos(p.a)*(R+18), cy+Math.sin(p.a)*(R+16)+4));
 }
 function loadCase() {
-  const c = CLINICAL_CASES[clIdx]; clStage = 0; clHP = 100;
+  const c = CLINICAL_CASES[clIdx]; clStage = 0; clHP = 100; clHadMiss = false;
   document.getElementById('cl-diff').textContent = `Case ${clIdx + 1}/${CLINICAL_CASES.length} · ${c.diff}`;
   document.getElementById('cl-title').textContent = 'Mystery Presentation';
   document.getElementById('cl-sym').textContent = c.symptoms;
@@ -1184,24 +1216,37 @@ function loadCase() {
 }
 function renderCaseStep() {
   const c = CLINICAL_CASES[clIdx], st = c.steps[clStage];
+  const stepMeta = { id:`case:${c.id}:${clStage}`, cat:'Clinical', q:`${c.name} — ${st.q}`, sub:'Clinical Case', a:st.opts[st.ans], detail:st.explain, hook:c.summary };
   document.getElementById('cl-step-lbl').textContent = `Step ${clStage + 1} of 3`;
   document.getElementById('cl-q').textContent = st.q;
   document.getElementById('cl-opts').innerHTML = st.opts.map((o, i) => `<button class="opt-tile" data-ci="${i}">${esc(o)}</button>`).join('');
   document.querySelectorAll('#cl-opts .opt-tile').forEach(b => b.addEventListener('click', () => {
     if (+b.dataset.ci === st.ans) {
       clHP = Math.max(0, clHP - st.dmg); document.getElementById('cl-hp').style.width = `${clHP}%`;
-      playSfx('lock'); syncMastery('Clinical', true);
+      playSfx('lock');
+      recordAnswer(state, stepMeta.id, true, stepMeta, { hinted: clHadMiss });
       document.getElementById('cl-notes').innerHTML += `<div>— ${esc(st.explain)}</div>`;
       clStage++;
       if (clStage >= 3) {
-        state.casesWon++; celebrate(true); addXP(40, c.name);
+        if (!clHadMiss) {
+          state.casesWon++; celebrate(true); addXP(40, `${c.name} (clean solve)`);
+        } else {
+          saveState(state); syncHUD(); toast(`${c.name} cleared with retry`);
+        }
         document.getElementById('cl-title').textContent = c.name;
         document.getElementById('cl-opts').classList.add('hidden');
         document.getElementById('cl-q').textContent = '';
         document.getElementById('cl-sum').textContent = c.summary;
         document.getElementById('cl-win').classList.remove('hidden');
       } else renderCaseStep();
-    } else { playSfx('typo'); syncMastery('Clinical', false); b.classList.add('bad', 'shake'); setTimeout(() => b.classList.remove('shake'), 300); }
+    } else {
+      clHadMiss = true;
+      playSfx('typo');
+      recordAnswer(state, stepMeta.id, false, stepMeta);
+      saveState(state); syncHUD();
+      b.disabled = true;
+      b.classList.add('bad', 'shake'); setTimeout(() => b.classList.remove('shake'), 300);
+    }
   }));
 }
 document.getElementById('cl-next').addEventListener('click', () => { clIdx = (clIdx + 1) % CLINICAL_CASES.length; loadCase(); });
@@ -1282,9 +1327,9 @@ document.getElementById('bp-copy').addEventListener('click', () => {
 });
 
 function renderProgress() {
-  const pass = calcPassProb(state), r = getRank(state.xp);
+  const ready = calcReadiness(state), r = getRank(state.xp);
   document.getElementById('pg-stats').innerHTML = [
-    ['Readiness', `${pass}%`], ['Rank', r.title], ['Typing Best', `${state.bestWpm} wpm`], ['Streak', `${state.streak}d`]
+    ['Readiness', `${ready}%`], ['Rank', r.title], ['Typing Best', `${state.bestWpm} wpm`], ['Streak', `${state.streak}d`]
   ].map(([l, v]) => `<div class="stat-tile"><div class="stat-lbl">${l}</div><div class="stat-val" style="font-size:${l==='Rank'?'17px':'24px'};">${esc(v)}</div></div>`).join('');
   document.getElementById('pg-bars').innerHTML = Object.entries(state.mastery).map(([k, v]) => {
     const t = v.ok + v.miss, pct = t ? Math.round((v.ok / t) * 100) : 0;
@@ -1300,7 +1345,18 @@ document.getElementById('pg-export').addEventListener('click', () => {
 });
 document.getElementById('pg-import').addEventListener('change', (e) => {
   const f = e.target.files?.[0]; if (!f) return;
-  const r = new FileReader(); r.onload = () => { try { state = { ...defaultState(), ...JSON.parse(r.result) }; saveState(state); syncHUD(); renderProgress(); toast('Restored'); } catch { toast('Invalid file'); } }; r.readAsText(f);
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const parsed = JSON.parse(r.result);
+      const checked = validateBackupState(parsed);
+      if (!checked.ok) { toast(`Import rejected: ${checked.error}`); return; }
+      state = checked.state;
+      saveState(state); syncHUD(); renderProgress(); toast('Backup restored');
+    } catch { toast('Invalid JSON file'); }
+  };
+  r.readAsText(f);
+  e.target.value = '';
 });
 document.getElementById('pg-reset').addEventListener('click', () => {
   if (!confirm('Reset all local progress?')) return;
@@ -1437,17 +1493,20 @@ function advanceChain(status) {
   chStep++;
   document.getElementById('ch-input').value = '';
 
+  const cardMeta = { id: `chain:${ch.id}:${chStep}`, cat: 'Clinical', q: `${ch.title} — ${lk.role}: ${lk.clue}`, sub: 'Daily Chain', a: lk.answer, detail: ch.examLine, hook: lk.hint };
   if (status === 'clean') {
+    recordAnswer(state, cardMeta.id, true, cardMeta);
     playSfx('lock');
     addXP(12);
     document.getElementById('ch-feedback').textContent = `Locked: ${lk.answer}`;
   } else if (status === 'hint') {
+    recordAnswer(state, cardMeta.id, true, cardMeta, { hinted: true });
     playSfx('key');
-    addXP(6);
+    addXP(4);
     document.getElementById('ch-feedback').textContent = `Locked with hint: ${lk.answer}`;
   } else {
+    recordAnswer(state, cardMeta.id, false, cardMeta);
     playSfx('typo');
-    queueCard(state, { id: `chain:${ch.id}:${chStep}`, cat: 'Clinical', q: `${ch.title} — ${lk.role}: ${lk.clue}`, sub: 'Daily Chain', a: lk.answer, detail: ch.examLine, hook: lk.hint }, true);
     saveState(state); syncHUD();
     document.getElementById('ch-feedback').textContent = `Revealed: ${lk.answer}`;
   }
@@ -1537,7 +1596,7 @@ function openShareCard() {
   const payload = {
     dayNum, chainTitle: ch.title, domain: ch.domain,
     statuses: chStatuses, seconds: chElapsed,
-    rankTitle: getRank(state.xp).title, streak: state.streak, passPct: calcPassProb(state)
+    rankTitle: getRank(state.xp).title, streak: state.streak, passPct: calcReadiness(state)
   };
   const canvas = document.getElementById('share-canvas');
   drawShareCardCanvas(canvas, payload);
