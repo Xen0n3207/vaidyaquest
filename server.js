@@ -1,6 +1,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -24,8 +25,17 @@ const MIME = {
   '.ico': 'image/x-icon'
 };
 
+const COMPRESSIBLE = new Set(['.html', '.js', '.mjs', '.css', '.json', '.svg', '.glb', '.gltf']);
+
 const server = http.createServer((req, res) => {
-  const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  let urlPath;
+  try {
+    urlPath = decodeURIComponent((req.url || '/').split('?')[0]);
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+    res.end('Bad Request: malformed URL encoding');
+    return;
+  }
 
   if (urlPath === '/healthz') {
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
@@ -34,10 +44,10 @@ const server = http.createServer((req, res) => {
   }
 
   const safePath = path.normalize(urlPath).replace(/^(\.\.(\/|\\|$))+/, '');
-  let filePath = path.join(DIST_DIR, safePath === '/' ? 'index.html' : safePath);
+  const filePath = path.join(DIST_DIR, safePath === '/' ? 'index.html' : safePath);
   const resolved = path.resolve(filePath);
   if (!resolved.startsWith(DIST_DIR)) {
-    res.writeHead(403);
+    res.writeHead(403, { 'Content-Type': 'text/plain; charset=utf-8' });
     res.end('Forbidden');
     return;
   }
@@ -45,12 +55,28 @@ const server = http.createServer((req, res) => {
   fs.stat(resolved, (err, stat) => {
     const target = (!err && stat.isFile()) ? resolved : path.join(DIST_DIR, 'index.html');
     const ext = path.extname(target).toLowerCase();
-    res.writeHead(200, {
+    const acceptEncoding = String(req.headers['accept-encoding'] || '');
+    const useGzip = COMPRESSIBLE.has(ext) && /\bgzip\b/i.test(acceptEncoding);
+
+    const headers = {
       'Content-Type': MIME[ext] || 'application/octet-stream',
       'X-Content-Type-Options': 'nosniff',
-      'Cache-Control': ext === '.html' ? 'no-cache' : ext === '.glb' ? 'public, max-age=604800, immutable' : 'public, max-age=86400'
+      'Cache-Control': ext === '.html' ? 'no-cache' : ext === '.glb' ? 'public, max-age=604800, immutable' : 'public, max-age=86400',
+      'Vary': 'Accept-Encoding'
+    };
+    if (useGzip) headers['Content-Encoding'] = 'gzip';
+
+    res.writeHead(200, headers);
+    const stream = fs.createReadStream(target);
+    stream.on('error', () => {
+      if (!res.headersSent) res.writeHead(500);
+      res.end();
     });
-    fs.createReadStream(target).pipe(res);
+    if (useGzip) {
+      stream.pipe(zlib.createGzip({ level: ext === '.glb' ? 4 : 6 })).pipe(res);
+    } else {
+      stream.pipe(res);
+    }
   });
 });
 
