@@ -2,18 +2,21 @@ import './styles.css';
 import {
   createIcons, Bone, Leaf, Music, Zap, BookOpen, Layers, Search,
   Volume2, VolumeX, Sun, Moon, Info, Heart, X, ArrowRight, ArrowLeft,
-  Play, Square, Copy, RotateCcw, Sparkles, Compass, Check, Link2, Mic, Share2, Download
+  Play, Square, Copy, RotateCcw, Sparkles, Compass, Check, Link2, Mic, Share2, Download,
+  Flag, Home
 } from 'lucide';
 import {
   ANATOMY_CURRICULUM, DRAVYAS, TINDER_PATIENTS,
   SHLOKAS, BLITZ_QS, CLINICAL_CASES, EMERGENCY_48HR, BLUEPRINTS, ATTRIBUTION_TEXT
 } from './data/bamsData.js';
 import { CHAINS, getDailyChainIndex, getDailyNumber } from './data/chains.js';
+import { PYQ_BANK, formatMistakeReport } from './data/pyqs.js';
+import { renderTodayMarkup, initTodayController } from './todayView.js';
 import { buildShareText, drawShareCardCanvas, downloadCanvasPng } from './shareCard.js';
 import { playSfx, setSound, startBeat, stopBeat, speak } from './audio.js';
 import {
   loadState, saveState, reviewCard, recordAnswer, validateBackupState,
-  previewIntervals, getRank, BADGES, calcReadiness, localDateKey, isConsecutiveLocalDay,
+  previewIntervals, getRank, calcReadiness, localDateKey, isConsecutiveLocalDay,
   celebrate, normText
 } from './fsrsStore.js';
 
@@ -21,7 +24,6 @@ let state = loadState();
 setSound(state.sound);
 let isLight = localStorage.getItem('vq_theme') === 'light';
 if (isLight) document.documentElement.classList.add('light');
-const seenWelcome = localStorage.getItem('vq_seen_welcome') === '1';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
 const shuffle = (arr) => {
@@ -30,30 +32,13 @@ const shuffle = (arr) => {
   return a;
 };
 const refreshIcons = () => createIcons({
-  icons: { Bone, Leaf, Music, Zap, BookOpen, Layers, Search, Volume2, VolumeX, Sun, Moon, Info, Heart, X, ArrowRight, ArrowLeft, Play, Square, Copy, RotateCcw, Sparkles, Compass, Check, Link2, Mic, Share2, Download }
+  icons: { Bone, Leaf, Music, Zap, BookOpen, Layers, Search, Volume2, VolumeX, Sun, Moon, Info, Heart, X, ArrowRight, ArrowLeft, Play, Square, Copy, RotateCcw, Sparkles, Compass, Check, Link2, Mic, Share2, Download, Flag, Home }
 });
 
 /* =========================================================
    APP SHELL — SINGLE 58px HEADER + UNBOXING CURTAIN + ⌘K
 ========================================================= */
 document.querySelector('#app').innerHTML = `
-<!-- First-Open Unboxing Curtain -->
-<div class="welcome-veil ${seenWelcome ? 'hidden' : ''}" id="welcome-veil" role="dialog" aria-label="Welcome to VaidyaQuest">
-  <div class="welcome-box">
-    <div class="welcome-mark">
-      <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 2c2.5 4 7 6.2 7 11a7 7 0 1 1-14 0c0-4.8 4.5-7 7-11Z"/><path d="M12 9v10"/><path d="M9 13c1.5 0 2.5 1 3 2"/><path d="M15 12c-1.5 0-2.5 1-3 2"/>
-      </svg>
-    </div>
-    <h1 class="welcome-title">VaidyaQuest</h1>
-    <p class="welcome-sub">Human anatomy and Ayurveda, stripped of clutter — designed so every term actually sticks.</p>
-    <div class="welcome-actions">
-      <button class="btn btn-primary" id="welcome-start" style="padding:12px 26px; font-size:14.5px; border-radius:999px;">Begin Learning <i data-lucide="arrow-right" style="width:15px;height:15px;"></i></button>
-      <button class="btn" id="welcome-inspect" style="padding:12px 22px; font-size:14.5px; border-radius:999px;">Explore Atlas</button>
-    </div>
-  </div>
-</div>
-
 <!-- Single Calm 58px Header -->
 <header class="app-header">
   <div class="header-inner">
@@ -67,23 +52,16 @@ document.querySelector('#app').innerHTML = `
     </button>
 
     <nav class="seg-nav" aria-label="Spaces">
-      <button class="seg-btn active" data-tab="atlas"><i data-lucide="bone"></i><span>Atlas</span></button>
-      <button class="seg-btn" data-tab="chain"><i data-lucide="link-2"></i><span>Chain</span></button>
-      <button class="seg-btn" data-tab="herbs"><i data-lucide="leaf"></i><span>Herbs</span></button>
-      <button class="seg-btn" data-tab="verses"><i data-lucide="music"></i><span>Verses</span></button>
-      <button class="seg-btn" data-tab="blitz"><i data-lucide="zap"></i><span>Blitz</span></button>
+      <button class="seg-btn active" data-tab="today"><i data-lucide="home"></i><span>Today</span></button>
+      <button class="seg-btn" data-tab="atlas"><i data-lucide="bone"></i><span>Atlas</span></button>
+      <button class="seg-btn" data-tab="practice"><i data-lucide="zap"></i><span>Practice</span></button>
       <button class="seg-btn" data-tab="review"><i data-lucide="book-open"></i><span>Review</span><span class="seg-count" id="hud-due">0</span></button>
     </nav>
 
     <div class="header-right">
       <button class="kbd-hint" id="btn-spotlight" title="Quick Jump (Cmd/Ctrl+K)"><i data-lucide="search" style="width:12px;height:12px;"></i><span>⌘K</span></button>
-      <button class="ring-pill" id="btn-pass-ring" title="Readiness = syllabus coverage × recall accuracy × freshness">
-        <svg width="20" height="20" viewBox="0 0 24 24">
-          <circle cx="12" cy="12" r="9" fill="none" stroke="var(--hairline-strong)" stroke-width="2.6"/>
-          <circle id="ring-arc" cx="12" cy="12" r="9" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round"
-            stroke-dasharray="56.55" stroke-dashoffset="56.55" transform="rotate(-90 12 12)" style="transition:stroke-dashoffset 0.55s var(--ease);"/>
-        </svg>
-        <span class="mono" id="hud-pass">0%</span>
+      <button class="ring-pill" id="btn-pass-ring" title="Daily streak — tap for subject progress">
+        <span class="mono" style="color:var(--accent); font-weight:700;" id="hud-streak-pill">0d streak</span>
       </button>
       <button class="icon-circle" id="btn-theme" title="Toggle Appearance" aria-label="Toggle Theme"><i data-lucide="${isLight ? 'moon' : 'sun'}"></i></button>
       <button class="icon-circle" id="btn-sound" title="Toggle Audio" aria-label="Toggle Audio"><i data-lucide="${state.sound ? 'volume-2' : 'volume-x'}"></i></button>
@@ -93,8 +71,20 @@ document.querySelector('#app').innerHTML = `
 </header>
 
 <main class="workspace">
-  <!-- ===== SPACE 1: 3D ANATOMY ATLAS ===== -->
-  <section class="view" id="view-atlas">
+  ${renderTodayMarkup()}
+
+  <!-- Shared Practice Hub Sub-Nav (shown only under Practice tab) -->
+  <div id="practice-subnav-wrap" class="hidden" style="text-align:center;">
+    <div class="practice-subnav" id="practice-subnav">
+      <button class="active" data-ptab="chain">Daily Chain</button>
+      <button data-ptab="herbs">Herbs</button>
+      <button data-ptab="verses">Verses</button>
+      <button data-ptab="blitz">Blitz &amp; Cases</button>
+    </div>
+  </div>
+
+  <!-- ===== SPACE 1: 3D ANATOMY ATLAS (lazy-loaded on open) ===== -->
+  <section class="view hidden" id="view-atlas">
     <div class="atlas-layout">
       <!-- Quiet Full-Height 3D Canvas -->
       <div class="stage-shell" id="stage-shell">
@@ -142,8 +132,8 @@ document.querySelector('#app').innerHTML = `
       <aside class="focus-col">
         <div class="panel-card" id="focus-card">
           <div class="sub-seg" id="lab-mode-seg">
-            <button class="active" data-lmode="type">Recall</button>
-            <button data-lmode="bilingual">Swap</button>
+            <button class="active" data-lmode="tap">Tap</button>
+            <button data-lmode="type">Type (Hard)</button>
             <button data-lmode="explore">Inspect</button>
           </div>
 
@@ -164,11 +154,20 @@ document.querySelector('#app').innerHTML = `
             </div>
           </div>
 
-          <h2 class="prompt-title" id="lab-title">Identify the highlight</h2>
+          <h2 class="prompt-title" id="lab-title">Tap the matching name</h2>
           <p class="prompt-clue" id="lab-clue"></p>
 
-          <!-- Typing Mode Controls -->
-          <div id="lab-type-wrap">
+          <!-- Tap-First Controls (Phone-Friendly Default) -->
+          <div id="lab-tap-wrap">
+            <div class="tap-grid" id="lab-tap-opts"></div>
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <button class="report-btn" id="lab-report">Report a mistake</button>
+              <button class="btn btn-ghost" id="lab-tap-skip" style="font-size:12.5px;">Skip</button>
+            </div>
+          </div>
+
+          <!-- Typing Mode Controls (Hard Mode) -->
+          <div id="lab-type-wrap" class="hidden">
             <div class="slot-field"><div class="slot-chars" id="lab-slots"></div></div>
             <input class="clean-input mono" id="lab-input" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="Type name…" />
             <div style="display:flex; justify-content:space-between; align-items:center; margin-top:10px;">
@@ -524,6 +523,9 @@ document.querySelector('#app').innerHTML = `
           <button class="btn btn-primary" data-r="3" style="flex-direction:column;">Good<span class="mono" style="font-size:11px; opacity:0.85;" id="rl-3"></span></button>
           <button class="btn" data-r="4" style="flex-direction:column; color:var(--sky);">Easy<span class="mono" style="font-size:11px; opacity:0.8;" id="rl-4"></span></button>
         </div>
+        <div style="text-align:center; margin-top:10px;">
+          <button class="report-btn" id="fs-report">Report a mistake</button>
+        </div>
       </div>
     </div>
 
@@ -584,9 +586,24 @@ document.querySelector('#app').innerHTML = `
     <h3 style="margin:0 0 6px; font-size:20px; letter-spacing:-0.025em;">About VaidyaQuest</h3>
     <p style="font-size:13.5px; line-height:1.55; color:var(--ink-2); margin:0 0 14px;">Built for BAMS students who want clarity, recall speed, and zero visual clutter. Progress is stored privately on this device.</p>
     <p style="font-size:12px; line-height:1.55; color:var(--ink-3); padding:12px; border-radius:12px; background:var(--bg-subtle); border:1px solid var(--hairline); margin:0 0 18px;">${esc(ATTRIBUTION_TEXT)}</p>
-    <div style="display:flex; justify-content:space-between; align-items:center;">
-      <button class="btn btn-ghost" id="btn-replay-intro" style="font-size:12.5px;">Replay Intro</button>
+    <div style="display:flex; justify-content:flex-end; align-items:center;">
       <button class="btn btn-primary" id="info-close">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Report a Mistake Modal -->
+<div class="modal-back hidden" id="report-modal">
+  <div class="modal-box" style="max-width:440px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+      <strong style="font-size:16px;">Report a mistake</strong>
+      <button class="icon-circle" id="report-close" aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <p style="font-size:12.5px; color:var(--ink-2); margin:0 0 10px;" id="report-meta"></p>
+    <input class="clean-input" id="report-note" placeholder="What looks wrong? (optional)" style="margin-bottom:12px;" />
+    <div style="display:flex; gap:8px; justify-content:flex-end;">
+      <button class="btn" id="report-cancel">Cancel</button>
+      <button class="btn btn-primary" id="report-copy">Copy Report</button>
     </div>
   </div>
 </div>
@@ -640,27 +657,27 @@ function addXP(amt, reason) {
 }
 
 function syncHUD() {
-  const ready = calcReadiness(state);
-  document.getElementById('hud-pass').textContent = `${ready}%`;
-  const circ = 56.55;
-  document.getElementById('ring-arc').setAttribute('stroke-dashoffset', String(circ - (circ * ready) / 100));
+  const pill = document.getElementById('hud-streak-pill');
+  if (pill) pill.textContent = `${state.streak}d streak`;
   const due = Object.values(state.cards).filter(c => new Date(c.fsrs.due) <= new Date()).length;
   document.getElementById('hud-due').textContent = due;
 }
 
-function dismissWelcome(targetMode = 'type') {
-  localStorage.setItem('vq_seen_welcome', '1');
-  document.getElementById('welcome-veil').classList.add('leaving');
-  labMode = targetMode;
-  document.querySelectorAll('#lab-mode-seg button').forEach(b => b.classList.toggle('active', b.dataset.lmode === targetMode));
-  syncLab();
-  if (targetMode === 'type') setTimeout(() => document.getElementById('lab-input').focus(), 420);
+// Report-a-mistake modal controller
+let pendingReport = null;
+function openReport(meta) {
+  pendingReport = meta;
+  document.getElementById('report-meta').textContent = `${meta.id} — ${meta.prompt}`;
+  document.getElementById('report-note').value = '';
+  document.getElementById('report-modal').classList.remove('hidden');
 }
-document.getElementById('welcome-start').addEventListener('click', () => dismissWelcome('type'));
-document.getElementById('welcome-inspect').addEventListener('click', () => dismissWelcome('explore'));
-document.getElementById('btn-replay-intro').addEventListener('click', () => {
-  document.getElementById('info-modal').classList.add('hidden');
-  document.getElementById('welcome-veil').classList.remove('hidden', 'leaving');
+document.getElementById('report-close').addEventListener('click', () => document.getElementById('report-modal').classList.add('hidden'));
+document.getElementById('report-cancel').addEventListener('click', () => document.getElementById('report-modal').classList.add('hidden'));
+document.getElementById('report-copy').addEventListener('click', () => {
+  if (!pendingReport) return;
+  const txt = formatMistakeReport({ ...pendingReport, note: document.getElementById('report-note').value.trim() });
+  navigator.clipboard?.writeText(txt).then(() => toast('Report copied — paste to WhatsApp or GitHub Issues'));
+  document.getElementById('report-modal').classList.add('hidden');
 });
 
 document.getElementById('btn-theme').addEventListener('click', () => {
@@ -669,7 +686,7 @@ document.getElementById('btn-theme').addEventListener('click', () => {
   localStorage.setItem('vq_theme', isLight ? 'light' : 'dark');
   document.getElementById('btn-theme').innerHTML = `<i data-lucide="${isLight ? 'moon' : 'sun'}"></i>`;
   refreshIcons();
-  if (engine3d) engine3d.setTheme(isLight);
+  engine3d?.setTheme(isLight);
   if (curTab === 'blitz') drawDoshaTri();
 });
 document.getElementById('btn-sound').addEventListener('click', () => {
@@ -679,31 +696,58 @@ document.getElementById('btn-sound').addEventListener('click', () => {
 });
 document.getElementById('btn-info').addEventListener('click', () => document.getElementById('info-modal').classList.remove('hidden'));
 document.getElementById('info-close').addEventListener('click', () => document.getElementById('info-modal').classList.add('hidden'));
-document.getElementById('brand-home').addEventListener('click', () => switchTab('atlas'));
+document.getElementById('brand-home').addEventListener('click', () => switchTab('today'));
 document.getElementById('btn-pass-ring').addEventListener('click', () => { switchTab('review'); switchRevSub('progress'); });
 
-/* ---------------- PRIMARY TABS ---------------- */
-let curTab = 'atlas';
+/* ---------------- PRIMARY 4-TAB NAV + PRACTICE SUB-NAV ---------------- */
+let curTab = 'today';
+let curPracticeTab = 'chain';
+const PRACTICE_VIEWS = ['chain', 'herbs', 'verses', 'blitz'];
+
 document.querySelectorAll('.seg-btn').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+document.querySelectorAll('#practice-subnav button').forEach(b => b.addEventListener('click', () => {
+  curPracticeTab = b.dataset.ptab;
+  switchTab('practice');
+}));
+
 function switchTab(id) {
+  if (PRACTICE_VIEWS.includes(id)) {
+    curPracticeTab = id;
+    id = 'practice';
+  }
   curTab = id;
-  if (id !== 'verses') stopBeatUI();
+  if (id !== 'practice' || curPracticeTab !== 'verses') stopBeatUI();
+
   document.querySelectorAll('.seg-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === id));
-  ['atlas','chain','herbs','verses','blitz','review'].forEach(t => document.getElementById(`view-${t}`).classList.toggle('hidden', t !== id));
-  if (engine3d) engine3d.setPaused(id !== 'atlas');
-  if (id === 'chain') renderChain();
-  if (id === 'blitz' && !document.getElementById('bz-cases-view').classList.contains('hidden')) drawDoshaTri();
-  if (id === 'review') { renderFSRS(); renderProgress(); }
+  document.getElementById('practice-subnav-wrap').classList.toggle('hidden', id !== 'practice');
+  document.querySelectorAll('#practice-subnav button').forEach(b => b.classList.toggle('active', b.dataset.ptab === curPracticeTab));
+
+  const activeView = id === 'practice' ? curPracticeTab : id;
+  ['today','atlas','chain','herbs','verses','blitz','review'].forEach(t => {
+    document.getElementById(`view-${t}`).classList.toggle('hidden', t !== activeView);
+  });
+
+  if (activeView === 'atlas') {
+    ensure3DLoaded();
+    engine3d?.setPaused(false);
+    syncLab();
+  } else {
+    engine3d?.setPaused(true);
+  }
+  if (activeView === 'today') todayCtrl?.renderHome();
+  if (activeView === 'chain') renderChain();
+  if (activeView === 'blitz' && !document.getElementById('bz-cases-view').classList.contains('hidden')) drawDoshaTri();
+  if (activeView === 'review') { renderFSRS(); renderProgress(); }
 }
 
 /* =========================================================
-   1. 3D ANATOMY ATLAS (REAL BodyParts3D + FLOATING DOCK)
+   1. 3D ANATOMY ATLAS (LAZY-LOADED ONLY WHEN OPENED)
 ========================================================= */
 let labPool = shuffle(ANATOMY_CURRICULUM);
-let labIdx = 0, labMode = 'type', labLang = 'modern', labCombo = 1, labHint = 0;
+let labIdx = 0, labMode = 'tap', labLang = 'modern', labCombo = 1, labHint = 0;
 let labKeys = 0, labOk = 0, labT0 = 0;
 const curPart = () => labPool[labIdx] || ANATOMY_CURRICULUM[0];
-const expectedAns = (p) => labMode === 'bilingual' ? (labLang === 'modern' ? p.sanskrit : p.name) : (labLang === 'modern' ? p.name : p.sanskrit);
+const expectedAns = (p) => labLang === 'modern' ? p.name : p.sanskrit;
 
 const layerState = { skin: false, muscles: false, skeleton: true, organs: true, vessels: true, nerves: true };
 const layerBox = document.getElementById('layer-switches');
@@ -711,52 +755,58 @@ layerBox.innerHTML = Object.entries({ skin:'Skin', muscles:'Muscles', skeleton:'
   .map(([k, lbl]) => `<div class="switch-row"><span>${lbl}</span><button class="ios-switch ${layerState[k] ? 'on' : ''}" role="switch" aria-checked="${layerState[k] ? 'true' : 'false'}" data-layer="${k}" aria-label="${lbl}"></button></div>`).join('');
 
 let engine3d = null;
-import('./anatomy3d.js').then(({ Anatomy3DEngine }) => {
-  engine3d = new Anatomy3DEngine(
-    document.getElementById('stage-shell'),
-    document.getElementById('three-overlay'),
-    {
-      onProgress: (pct) => {
-        if (pct < 0) { document.getElementById('glb-status').textContent = 'Unable to load 3D model'; return; }
-        document.getElementById('glb-bar').style.width = `${Math.max(12, pct)}%`;
-        document.getElementById('glb-status').textContent = `Preparing 3D Anatomy… ${pct}%`;
-      },
-      onLoaded: () => {
-        engine3d.setTheme(isLight);
-        engine3d.setPaused(curTab !== 'atlas');
-        document.getElementById('glb-loader').classList.add('hidden');
-        syncLab();
-      },
-      onSelect: (key, meta) => {
-        const m = ANATOMY_CURRICULUM.find(x => x.key === key);
-        if (m) {
-          if (labMode === 'explore') {
-            let idx = labPool.findIndex(x => x.key === key);
-            if (idx < 0) { labPool.unshift(m); idx = 0; }
-            labIdx = idx; syncLab();
-          } else if (key === curPart().key) {
-            toast('That is your active target — type its name');
-          } else {
-            showReveal(m, false);
-            toast(`${m.name}`);
+let engineLoading = false;
+function ensure3DLoaded() {
+  if (engine3d || engineLoading) return;
+  engineLoading = true;
+  import('./anatomy3d.js').then(({ Anatomy3DEngine }) => {
+    engine3d = new Anatomy3DEngine(
+      document.getElementById('stage-shell'),
+      document.getElementById('three-overlay'),
+      {
+        onProgress: (pct) => {
+          if (pct < 0) { document.getElementById('glb-status').textContent = 'Unable to load 3D model'; return; }
+          document.getElementById('glb-bar').style.width = `${Math.max(12, pct)}%`;
+          document.getElementById('glb-status').textContent = `Preparing 3D Anatomy… ${pct}%`;
+        },
+        onLoaded: () => {
+          engine3d.setTheme(isLight);
+          engine3d.setPaused(curTab !== 'atlas');
+          document.getElementById('glb-loader').classList.add('hidden');
+          syncLab();
+        },
+        onSelect: (key, meta) => {
+          const m = ANATOMY_CURRICULUM.find(x => x.key === key);
+          if (m) {
+            if (labMode === 'explore') {
+              let idx = labPool.findIndex(x => x.key === key);
+              if (idx < 0) { labPool.unshift(m); idx = 0; }
+              labIdx = idx; syncLab();
+            } else if (key === curPart().key) {
+              toast(labMode === 'tap' ? 'That is the active part — pick its name' : 'That is your active target — type its name');
+            } else {
+              showReveal(m, false);
+              toast(`${m.name}`);
+            }
+          } else if (meta && (labMode === 'explore' || key !== curPart().key)) {
+            toast(meta.label);
           }
-        } else if (meta && (labMode === 'explore' || key !== curPart().key)) {
-          toast(meta.label);
+        },
+        onMarmaClick: (mp) => {
+          playSfx('key');
+          document.getElementById('lab-reveal').classList.remove('hidden');
+          document.getElementById('rev-head').textContent = `${mp.name} Marma`;
+          document.getElementById('rev-ayu').textContent = `${mp.type} · ${mp.struct} (${mp.size})`;
+          document.getElementById('rev-trap').textContent = mp.note;
+          document.getElementById('rev-hook-wrap').classList.add('hidden');
         }
-      },
-      onMarmaClick: (mp) => {
-        playSfx('key');
-        document.getElementById('lab-reveal').classList.remove('hidden');
-        document.getElementById('rev-head').textContent = `${mp.name} Marma`;
-        document.getElementById('rev-ayu').textContent = `${mp.type} · ${mp.struct} (${mp.size})`;
-        document.getElementById('rev-trap').textContent = mp.note;
-        document.getElementById('rev-hook-wrap').classList.add('hidden');
       }
-    }
-  );
-}).catch(() => {
-  document.getElementById('glb-status').textContent = 'Failed to initialize 3D engine';
-});
+    );
+  }).catch(() => {
+    engineLoading = false;
+    document.getElementById('glb-status').textContent = 'Failed to initialize 3D engine';
+  });
+}
 
 function showReveal(part, showHook = true) {
   document.getElementById('lab-reveal').classList.remove('hidden');
@@ -783,7 +833,9 @@ function syncLab() {
   const part = curPart();
   const ans = expectedAns(part);
   const isExp = labMode === 'explore';
-  document.getElementById('lab-type-wrap').classList.toggle('hidden', isExp);
+  const isTap = labMode === 'tap';
+  document.getElementById('lab-tap-wrap').classList.toggle('hidden', !isTap);
+  document.getElementById('lab-type-wrap').classList.toggle('hidden', labMode !== 'type');
   document.getElementById('lab-inspect-wrap').classList.toggle('hidden', !isExp);
   document.getElementById('lab-progress').textContent = `${labIdx + 1} / ${labPool.length}`;
   document.getElementById('lab-combo').textContent = `x${labCombo}`;
@@ -796,17 +848,57 @@ function syncLab() {
     document.getElementById('lab-title').textContent = `${part.name} · ${part.sanskrit}`;
     engine3d?.setTargetBadge(`${part.name}`, true);
     showReveal(part, true);
+  } else if (isTap) {
+    document.getElementById('lab-title').textContent = 'Tap the matching name';
+    engine3d?.setTargetBadge(`#${labIdx + 1}`, true);
+    document.getElementById('lab-reveal').classList.add('hidden');
+    const distractors = shuffle(ANATOMY_CURRICULUM.filter(x => x.key !== part.key)).slice(0, 3);
+    const choices = shuffle([part, ...distractors]);
+    document.getElementById('lab-tap-opts').innerHTML = choices.map(c =>
+      `<button class="opt-tile" data-tkey="${esc(c.key)}" style="padding:11px 12px; font-size:13px;">${esc(labLang === 'modern' ? c.name : c.sanskrit)}</button>`
+    ).join('');
+    document.querySelectorAll('#lab-tap-opts .opt-tile').forEach(btn => btn.addEventListener('click', () => {
+      const ok = btn.dataset.tkey === part.key;
+      document.querySelectorAll('#lab-tap-opts .opt-tile').forEach(x => { x.disabled = true; });
+      btn.classList.add(ok ? 'ok' : 'bad');
+      document.querySelector(`#lab-tap-opts [data-tkey="${part.key}"]`)?.classList.add('ok');
+      recordAnswer(
+        state, `anat:${part.key}`, ok,
+        { id:`anat:${part.key}`, cat:'Rachana Sharir', q:`${part.name} (${part.sanskrit}) — link & trap?`, sub:'Atlas Tap', a:`${part.name} · ${part.sanskrit}`, detail:part.clue, hook:part.trap }
+      );
+      if (ok) {
+        labCombo = Math.min(5, labCombo + 1);
+        state.lockedTotal++;
+        playSfx('lock');
+        addXP(10);
+      } else {
+        labCombo = 1;
+        playSfx('typo');
+        saveState(state); syncHUD();
+      }
+      showReveal(part, true);
+      labIdx = (labIdx + 1) % labPool.length;
+      setTimeout(syncLab, 1000);
+    }));
   } else {
-    document.getElementById('lab-title').textContent = labMode === 'bilingual'
-      ? `Match ${labLang === 'modern' ? part.name : part.sanskrit}`
-      : 'Identify the highlight';
-    engine3d?.setTargetBadge(labMode === 'bilingual' ? (labLang === 'modern' ? part.name : part.sanskrit) : `#${labIdx + 1}`, true);
+    document.getElementById('lab-title').textContent = 'Type the highlight (Hard)';
+    engine3d?.setTargetBadge(`#${labIdx + 1}`, true);
     document.getElementById('lab-reveal').classList.toggle('hidden', labHint === 0);
     if (labHint > 0) showReveal(part, true);
     renderSlots('lab-slots', ans, '', labHint);
   }
   engine3d?.highlight(part.key, true);
 }
+
+document.getElementById('lab-tap-skip').addEventListener('click', () => document.getElementById('lab-skip').click());
+document.getElementById('lab-report').addEventListener('click', () => {
+  const p = curPart();
+  openReport({ id: `anat:${p.key}`, prompt: `${p.name} — ${p.clue}`, source: `${p.system} · ${p.prof}` });
+});
+document.getElementById('fs-report').addEventListener('click', () => {
+  if (!fsQ.length) return;
+  openReport({ id: fsQ[0].id, prompt: fsQ[0].q, source: fsQ[0].cat });
+});
 
 document.getElementById('lab-input').addEventListener('input', (e) => {
   if (labMode === 'explore') return;
@@ -1327,18 +1419,18 @@ document.getElementById('bp-copy').addEventListener('click', () => {
 });
 
 function renderProgress() {
-  const ready = calcReadiness(state), r = getRank(state.xp);
+  const ready = calcReadiness(state);
   document.getElementById('pg-stats').innerHTML = [
-    ['Readiness', `${ready}%`], ['Rank', r.title], ['Typing Best', `${state.bestWpm} wpm`], ['Streak', `${state.streak}d`]
-  ].map(([l, v]) => `<div class="stat-tile"><div class="stat-lbl">${l}</div><div class="stat-val" style="font-size:${l==='Rank'?'17px':'24px'};">${esc(v)}</div></div>`).join('');
+    ['Streak', `${state.streak}d`], ['Readiness', `${ready}%`], ['Cards Seen', `${Object.values(state.cards).filter(c => (c.attempts || 0) > 0).length}`]
+  ].map(([l, v]) => `<div class="stat-tile"><div class="stat-lbl">${l}</div><div class="stat-val" style="font-size:24px;">${esc(v)}</div></div>`).join('');
   document.getElementById('pg-bars').innerHTML = Object.entries(state.mastery).map(([k, v]) => {
     const t = v.ok + v.miss, pct = t ? Math.round((v.ok / t) * 100) : 0;
-    return `<div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span>${esc(k)}</span><span class="mono" style="color:var(--ink-3);">${t ? `${pct}%` : '—'}</span></div><div class="progress-rail"><div class="progress-fill" style="width:${pct}%"></div></div></div>`;
+    return `<div><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:6px;"><span>${esc(k)}</span><span class="mono" style="color:var(--ink-3);">${t ? `${pct}% (${v.ok}/${t})` : '—'}</span></div><div class="progress-rail"><div class="progress-fill" style="width:${pct}%"></div></div></div>`;
   }).join('');
-  document.getElementById('pg-badges').innerHTML = BADGES.map(b => {
-    const won = b.ok(state);
-    return `<div style="padding:10px 12px;border-radius:12px;background:var(--bg-subtle);border:1px solid ${won?'var(--gold)':'var(--hairline)'};opacity:${won?1:0.45};"><strong style="font-size:12px;display:block;">${esc(b.name)}</strong><span style="font-size:11px;color:var(--ink-3);">${esc(b.desc)}</span></div>`;
-  }).join('');
+  const badgeEl = document.getElementById('pg-badges');
+  if (badgeEl) {
+    badgeEl.innerHTML = `<div style="grid-column:1/-1; font-size:13px; color:var(--ink-2); line-height:1.5;">One measure per subject keeps focus on exam readiness instead of badge grinding. Screenshot your daily streak for class check-ins.</div>`;
+  }
 }
 document.getElementById('pg-export').addEventListener('click', () => {
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type:'application/json' })); a.download = 'vaidyaquest-backup.json'; a.click();
@@ -1389,7 +1481,7 @@ document.getElementById('spot-in').addEventListener('input', (e) => renderSpot(e
 
 document.addEventListener('keydown', (e) => {
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); openSpotlight(); return; }
-  if (e.key === 'Escape') { closeSpotlight(); layersPop.classList.add('hidden'); document.getElementById('info-modal').classList.add('hidden'); document.getElementById('share-modal').classList.add('hidden'); return; }
+  if (e.key === 'Escape') { closeSpotlight(); layersPop.classList.add('hidden'); document.getElementById('info-modal').classList.add('hidden'); document.getElementById('share-modal').classList.add('hidden'); document.getElementById('report-modal').classList.add('hidden'); return; }
   if (['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName)) return;
   if (curTab === 'herbs' && !document.getElementById('herb-match-view').classList.contains('hidden')) {
     if (e.key === 'ArrowRight') swipe(true);
@@ -1619,6 +1711,20 @@ document.getElementById('share-dl-png').addEventListener('click', () => {
 });
 
 /* ---------------- BOOT ---------------- */
+const todayCtrl = initTodayController({
+  getState: () => state,
+  onStateChange: () => syncHUD(),
+  toast,
+  openReport,
+  esc
+});
+
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+
 syncHUD();
 renderChain();
 loadPatient();
@@ -1626,4 +1732,5 @@ loadVerse();
 loadCase();
 renderBP();
 renderProgress();
+
 

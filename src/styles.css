@@ -622,3 +622,78 @@ html.light .stage-shell {
   .chain-rail::before { top: 15px; }
 }
 
+/* ================= TODAY HOME (10-MIN DAILY HABIT) ================= */
+.today-shell { max-width: 680px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.today-hero {
+  padding: 28px; border-radius: 26px;
+  background: var(--surface-solid); border: 1px solid var(--hairline-strong);
+  box-shadow: var(--shadow-lg);
+}
+.today-kicker {
+  font-size: 11.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--accent); margin: 0 0 8px;
+}
+.today-title {
+  font-size: clamp(26px, 4vw, 34px); font-weight: 700; letter-spacing: -0.032em;
+  line-height: 1.12; margin: 0 0 10px;
+}
+.today-plan-meta {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  margin: 14px 0 22px; font-size: 13px; color: var(--ink-2);
+}
+.today-plan-chip {
+  padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 600;
+  background: var(--bg-subtle); border: 1px solid var(--hairline);
+}
+.today-controls {
+  display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+  padding: 16px 20px; border-radius: 20px;
+  background: var(--surface-solid); border: 1px solid var(--hairline);
+}
+.today-controls label {
+  display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 130px;
+  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink-3);
+}
+.today-subject-list {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px;
+}
+.subj-tile {
+  padding: 14px 16px; border-radius: 16px;
+  background: var(--surface-solid); border: 1px solid var(--hairline);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.freq-tag {
+  display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.02em;
+  background: var(--gold-soft); color: var(--gold);
+}
+.freq-tag.vh { background: var(--accent-soft); color: var(--accent); }
+.report-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  background: transparent; border: 0; padding: 4px 6px; border-radius: 7px;
+  font-size: 11.5px; color: var(--ink-3); cursor: pointer;
+}
+.report-btn:hover { background: var(--surface-hover); color: var(--ink-2); }
+.done-streak {
+  font-size: 46px; font-weight: 800; font-family: var(--font-mono);
+  color: var(--accent); letter-spacing: -0.04em; line-height: 1; margin: 10px 0 4px;
+}
+.practice-subnav {
+  display: inline-flex; gap: 4px; padding: 4px; border-radius: 12px;
+  background: var(--bg-subtle); border: 1px solid var(--hairline);
+  margin: 0 auto 16px; flex-wrap: wrap;
+}
+.practice-subnav button {
+  padding: 7px 14px; border-radius: 9px; border: 0; background: transparent;
+  color: var(--ink-2); font-size: 12.5px; font-weight: 600; cursor: pointer;
+}
+.practice-subnav button.active {
+  background: var(--surface-solid); color: var(--ink);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.16);
+}
+.tap-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 16px 0 12px;
+}
+@media (max-width: 480px) { .tap-grid { grid-template-columns: 1fr; } }
+
+
